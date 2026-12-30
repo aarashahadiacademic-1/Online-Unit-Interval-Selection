@@ -1,0 +1,34 @@
+{
+  "title": "Random-Order Unit Interval Selection on Path Powers: The Power and Limits of Revocation",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "We study random-order online unit interval selection on path powers, establishing improved algorithmic guarantees, impossibility bounds, a strict separation between revocable and irrevocable selection, and advice complexity lower bounds. The repository includes the research paper, LaTeX source, and an exact rational verification certificate.",
+  "creators": [
+    {
+      "name": "Ahadi, Arash",
+      "affiliation": "Tehran Institute for Advanced Studies (TeIAS), Khatam University, Tehran, Iran",
+      "orcid": "0009-0008-6637-8790"
+    },
+    {
+      "name": "Alipour, Sharareh",
+      "affiliation": "Tehran Institute for Advanced Studies (TeIAS), Khatam University, Tehran, Iran"
+    }
+  ],
+  "keywords": [
+    "Online algorithms",
+    "Random-order algorithms",
+    "Unit interval selection",
+    "Interval scheduling",
+    "Path powers",
+    "Revocation",
+    "Competitive analysis",
+    "Independent set",
+    "Randomized algorithms",
+    "Advice complexity",
+    "Claw-free graphs",
+    "Combinatorial optimization",
+    "Random sequential adsorption",
+    "Theoretical computer science"
+  ],
+  "access_right": "open"
+}
