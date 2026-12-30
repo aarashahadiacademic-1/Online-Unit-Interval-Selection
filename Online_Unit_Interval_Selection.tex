@@ -1,0 +1,2572 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage[a4paper,margin=23mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx,booktabs,array,enumitem,needspace,float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing}
+\usepackage[font=small]{caption}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\setlist[enumerate]{itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks[2]
+\hypersetup{pdfauthor={Arash Ahadi and Sharareh Alipour},pdftitle={Random-Order Unit Interval Selection on Path Powers: The Power and Limits of Revocation}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\E}{\mathbb E}
+\newcommand{\OPT}{\operatorname{OPT}}
+\newcommand{\Greedy}{\textsc{Greedy}}
+\newcommand{\Swap}{\textsc{Swap}}
+\newcommand{\FNS}{\textsc{FNS}}
+\newcommand{\rhoD}{\rho_{\mathrm D}}
+\newcommand{\rhoR}{\rho_{\mathrm R}}
+\newcommand{\alg}{\textnormal{Parity-Swap}}
+\newcommand{\CR}{\textnormal{Certified Rejection}}
+\newcommand{\rhoI}{\rho_{\mathrm{irr}}^*}
+\newcommand{\ai}{\textit{(Mathematical results and analysis: AI-assisted.)}}
+\newcommand{\Cluster}{\textnormal{Cluster-Swap}}
+\newcommand{\Anchor}{\ensuremath{\operatorname{AnchoredSwap}}}
+\newcommand{\Risky}{\ensuremath{\operatorname{RiskySwap\text{-}2}}}
+\newcommand{\irr}{\mathrm{irr}}
+\newcommand{\rev}{\mathrm{rev}}
+\definecolor{selected}{RGB}{21,91,112}
+\definecolor{arriving}{RGB}{196,97,29}
+\tikzset{vertex/.style={circle,draw,minimum size=5.5mm,inner sep=0pt},sel/.style={vertex,fill=selected,text=white},old/.style={vertex,fill=gray!22},unseen/.style={vertex,dashed},new/.style={vertex,draw=arriving,very thick}}
+\title{Random-Order Unit Interval Selection on Path Powers:\\
+The Power and Limits of Revocation}
+\author{Arash Ahadi\thanks{Corresponding author: \texttt{aarash.ahadi.academic@gmail.com}.}
+\and Sharareh Alipour\thanks{\texttt{sh.alipour@teias.institute}.}}
+\date{Tehran Institute for Advanced Studies (TeIAS), Khatam University, Tehran, Iran}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study online selection of a maximum-cardinality set of pairwise
+nonintersecting unit intervals whose overlap graph is $P_n^k$, the
+$k$th power of a path. The intervals arrive in a uniformly random
+order. Upon each arrival, the algorithm learns the interval's
+coordinates and must accept or reject it immediately, maintaining
+a feasible selection. Earlier acceptances may be revoked, but
+rejected or revoked intervals cannot be reinstated. We maximize the
+worst-case asymptotic ratio of the expected final cardinality to
+the offline optimum $\lceil n/(k+1)\rceil$.
+
+For simple chains ($k=1$), we give a deterministic algorithm with
+a fully analytic guarantee greater than $0.9206$, improving on
+the classical Greedy ratio $1-e^{-2}\approx0.8647$ and the
+$0.7869$ ratio of the revoking rule analyzed by Li, Lavasani,
+and Pankratov (2026). Conversely, we prove that even randomized
+algorithms with unlimited revocations have ratio at most
+$1-23/1512\approx0.9848$ on simple chains, and at most
+$1-(1/27-o(1))k^{-3}$ as $k\to\infty$ on path powers.
+To our knowledge, these are the first nontrivial upper bounds
+for random-order selection with revocation on this class.
+In particular, for every fixed $k$, no algorithm can achieve
+a ratio tending to one as $n\to\infty$.
+
+Without revocation, we show that Greedy is not optimal:
+a deterministic rule improves its ratio by at least $5/2268$.
+We also prove an upper bound of $12671/13860$ for randomized
+irrevocable algorithms, establishing a strict separation between
+the optimal ratios with and without revocation.
+Our safe-swap rule dominates Greedy on every arrival prefix on
+claw-free graphs and strictly improves its asymptotic ratio on
+every fixed path power. On simple chains, its exact asymptotic
+ratio is approximately $0.9008$, attainable with a hard budget
+of $0.046n$ revocations.
+\end{abstract}
+\noindent\textbf{Keywords:} Online algorithms, random order, unit intervals,
+path powers, revocation, competitive analysis, advice complexity.
+
+\setcounter{tocdepth}{1}
+
+
+
+\section{Introduction}
+
+How much can a scheduler gain by changing an earlier decision?
+In fixed-interval scheduling, a job requests a prescribed time
+slot on a single shared resource, such as a reservable machine.
+The offline optimum is obtained by ordering jobs by finishing
+time, but an online scheduler must commit before seeing all requests
+\cite{kolen,kovalyov}. We consider advance reservations: arrivals
+occur before execution, and cancelling a reservation is possible
+but costly. We maximize the number of accepted jobs and treat
+the number of cancellations as a separate resource budget for safe swaps.
+
+The problem also has a classical probabilistic origin.
+R\'enyi's parking problem~\cite{renyi} studies irreversible random
+packing of unit intervals on a line. Its discrete analogue on
+a path is the unfriendly seating problem of Freedman and
+Shepp~\cite{freedman}, with asymptotic occupied fraction
+$(1-e^{-2})/2$. More generally, random greedy packing on path
+powers is lattice random sequential adsorption~\cite{evans,rsa}.
+These models provide natural irrevocable benchmarks;
+allowing cancellations introduces a different question:
+can one repair the damage caused by earlier random choices?
+
+Online interval selection has a substantial history.
+Faigle and Nawijn~\cite{faigle} obtained an optimal
+revoking rule for arrivals in start-time order. Under arbitrary
+arrival orders, Borodin and Karavasilis~\cite{bk-any}
+obtained an optimal $2r$-competitive deterministic rule when
+at most $r$ interval lengths occur. In contrast, irrevocable
+selection of arbitrary-length intervals has a conventional
+competitive ratio of order $n$ even with randomization
+\cite{bachmann}. Revocation alone does not ensure a constant
+deterministic ratio on general graphs~\cite{boyar}. In the
+random-order setting, Borodin and Karavasilis~\cite{bk-random}
+proved a $5/2$-competitive guarantee for arbitrary intervals
+and a $12/11$ impossibility bound (using the convention
+$\OPT/A$). Related prediction-based and streaming models
+\cite{binary-predictions,streaming} allow extra information or
+output revisions that are not available here.
+
+We focus on \emph{$k$-chains}: equal-duration jobs with conflict
+graph $P_n^k$. This class isolates the effect of uncertainty
+about local order from arbitrary graph structure. Knowing
+all path indices would make the problem trivial, by selecting
+one phase modulo $k+1$. The actual scheduler sees start times
+but not the missing jobs or their path indices.
+Li et al.~\cite{llp} recently studied simple chains: their
+one-directional revoking rule achieves $0.7869$ in random order,
+below the Greedy benchmark $0.8647$, and the deterministic
+adversarial-order ratio cannot exceed $3/4$. Their advice lower
+bound for exact selection is $n/4$ bits.
+Two natural questions remain: how much can revocation improve random packing, and
+can it achieve asymptotic optimality?
+
+Our contributions distinguish the effects of rejecting an
+available job, safe exchanges, and irreversible loss.
+
+\paragraph{Improvement without cancellations.}
+The classical Greedy ratio is not optimal even among
+deterministic irrevocable schedulers. Certified Rejection
+occasionally rejects an available job using only geometric
+information from revealed jobs; it achieves at least
+$1-e^{-2}+5/2268$ on every simple-chain realization
+(Theorem~\ref{thm:certified-rejection}).
+The proof compares each deliberate rejection with the
+expected Greedy continuation, avoiding any assumption of
+independence between local improvements.
+
+\paragraph{Safe exchanges and cancellation efficiency.}
+A one-for-one exchange that introduces no conflict with an
+unseen vertex preserves prefix domination over Greedy on
+claw-free graphs (Theorem~\ref{thm:domination}). On simple
+chains an exact boundary equation gives ratio $0.9008$.
+Removing exchanges that cannot affect future decisions reduces
+the cancellation rate from $0.1445$ to $0.0453$ per request,
+without changing cardinality (Theorem~\ref{thm:exact-swap}).
+The safe rule also strictly improves Greedy on every fixed path power.
+
+\paragraph{Beyond safe exchanges.}
+Our fully analytic lower bound is $\rhoD(1)>0.9206$
+(Theorem~\ref{thm:parity}). Parity-Swap uses the independence
+number of the path after permanent discards as an analytical
+potential. The loss of one unit of this potential is governed
+by the parities of two unknown lengths. Conditioning on the
+revealed order and adjacency gives a uniform composition of
+the unseen vertices; the limiting gap law turns the online
+decision into a comparison of two parity biases.
+A local balance for clusters with one isolated selection suffices;
+for all other clusters we use a worst-case bound. No cluster birth
+or survival distributions are needed.
+\paragraph{A model separation.}
+Even randomized algorithms without revocation satisfy
+$\rhoI(1)\le 12671/13860$ (Theorem~\ref{sep:thm:sep-upper}).
+The fully analytic lower bound alone therefore proves that optimal
+revocable selection is strictly better than optimal irrevocable
+selection on geometric simple chains.
+
+
+\paragraph{An information barrier.}
+For all randomized schedulers, even those knowing $n$, geometrically
+hidden phases force a permanent loss. We obtain
+$\rhoR(1)\le1-23/1512$ and
+$\rhoR(k)\le1-(1/27-o(1))k^{-3}$
+(Theorems~\ref{thm:chain-upper} and~\ref{thm:general-upper}).
+The chain bounds are summarized in Table~\ref{tab:bounds}.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}lc@{}}
+\toprule
+Simple chains & Asymptotic ratio\\
+\midrule
+Greedy (no revocation) & $0.8647$\\
+Certified Rejection (no revocation, LB) & $0.8669$\\
+Economical Swap (exact) & $0.9008$\\
+Parity-Swap (analytic lower bound) & $>0.9206$\\
+Irrevocable randomized impossibility (UB) & $\approx0.9142$\\
+Revocable randomized impossibility (UB) & $\approx0.9848$\\
+\bottomrule
+\end{tabular}
+\caption{The exact ratios and bounds are distinguished (LB: lower bound;
+UB: upper bound). Decimals are rounded to four places.}
+\label{tab:bounds}
+\end{table}
+
+\paragraph{Additional structural and advice results.}
+For an adversarial arrival order and exact optimality, the advice
+bound improves the linear coefficient to $\gamma\approx0.2878$,
+where $2^{-3\gamma}+2^{-4\gamma}=1$
+(Section~\ref{advice:sec:advice-extension}).
+Advice and prediction-based online models are discussed in
+\cite{advice-survey,predictions,binary-predictions}.
+Han~\cite{han2026} studies a related prediction-based model with
+arbitrary arrival order and length-based rewards; it is distinct
+from our random-order cardinality model.
+
+
+\section{Model and Algorithms}\label{sec:model}
+We consider a finite set of jobs on a single resource, each with a
+fixed start time and the same processing duration. By rescaling time,
+the duration is one, so a job with start time $s$ corresponds to
+$[s,s+1]$. As in the interval model, two jobs conflict if their
+closed intervals intersect, including at endpoints. The conflict
+(or overlap) graph has one vertex per job and an edge per conflict.
+A $k$-chain has
+overlap graph $P_n^k$: under a labeling $1,\ldots,n$,
+vertices $i,j$ are adjacent exactly when $0<|i-j|\le k$.
+Writing $d=k+1$, its optimum is $\OPT(P_n^k)=\lceil n/d\rceil$,
+by partitioning the path into consecutive cliques of size $d$
+and selecting indices $1,1+d,1+2d,\ldots$.
+
+The adversary fixes the jobs before the uniform request-arrival
+permutation is sampled. Arrivals refer to the disclosure of
+reservations, not to the jobs' execution times: all decisions are
+made before execution. On receiving a request the scheduler must
+immediately accept or reject it, maintain a conflict-free schedule,
+and may cancel (revoke) one or more earlier acceptances. A rejected or cancelled
+job cannot be reinstated, and its prescribed start time cannot be
+changed. Memory is unrestricted. The path labeling is for analysis
+only: the scheduler observes actual start times and can test conflicts
+with previously revealed jobs.
+For algorithm $A$, define
+\[
+\rho_A(k)=\liminf_{n\to\infty}\inf_{I\in\mathcal I_{n,k}}
+\frac{\E|A(I)|}{\lceil n/d\rceil},
+\]
+where $\mathcal I_{n,k}$ is the class of geometric $k$-chains
+with $n$ intervals and the expectation is over the order and
+any internal random bits. The optimal deterministic and
+randomized ratios with revocation are denoted by $\rhoD(k)$ and
+$\rhoR(k)$. Write $\rhoI(k)$ for the optimal randomized
+ratio without revocation. Larger ratios are better. Our uncapped rules need only $k$;
+when a budget is specified as a fraction of $n$, we allow
+knowledge of $n$. The impossibility results also allow it.
+
+\paragraph{Greedy.}
+Accept an arrival if it has no selected neighbor; otherwise
+reject it. No acceptance is revoked.
+
+\paragraph{Full-Neighbour-Swap ($\FNS_k$).}
+For an arriving interval $v$:
+\begin{enumerate}
+\item If $v$ has no selected neighbor, accept it.
+\item If $v$ has exactly one selected neighbor $u$ and has
+$2k$ previously arrived neighbors, revoke $u$ and accept $v$.
+\item Otherwise reject $v$.
+\end{enumerate}
+A vertex of $P_n^k$ has at most $2k$ neighbors, so observing
+$2k$ previously arrived neighbors certifies that none remains
+unseen. The rule uses only observed conflicts, and its output
+under corresponding arrival orders is independent of the
+precise unit-interval realization. Write $\Swap=\FNS_1$.
+Independent uniform arrival times in $[0,1]$ will sometimes
+generate the permutation in proofs; these times are not
+revealed to the algorithm.
+
+\section{Irrevocable Selection and Safe Swaps}\label{sec:safe}
+\ai
+
+\subsection{Improving Greedy Without Revocation}
+\label{sec:certified-rejection}
+Consider a free arrival $v$ on a simple chain, and let $u,w$
+be the closest previously revealed jobs on its left and
+right, respectively. The rule \CR{} rejects $v$ if both
+$u,w$ exist, have been rejected, do not conflict with $v$,
+and their start times are within distance two of the start
+of $v$. Otherwise it acts as Greedy. An arrival with a
+selected neighbor is always rejected. No job is ever revoked.
+
+\begin{theorem}[Certified Rejection]\label{thm:certified-rejection}
+On every geometric realization of a simple chain, \CR{}
+is a deterministic irrevocable algorithm with asymptotic
+worst-realization ratio
+\[
+\rho_{\CR}(1)\ge 1-e^{-2}+\frac{5}{2268}>1-e^{-2}.
+\]
+In particular, $\rhoI(1)>1-e^{-2}$, even though the rule
+knows neither $n$ nor the path indices.
+\end{theorem}
+
+The proof in Appendix~\ref{app:certified-rejection} uses the
+expected Greedy continuation as a potential. A local rejection
+can be beneficial or harmful. The two nearest revealed
+neighbors themselves suffice: the geometry restricts the
+two remaining free path lengths to one or two, and the
+arrival order makes the beneficial events more frequent
+than the harmful ones, uniformly in the geometry.
+
+\subsection{Prefix Domination}
+A graph is claw-free if no vertex has three mutually
+nonadjacent neighbors. A swap replaces a selected vertex by
+the newcomer; it is \emph{safe} if it does not newly block
+any unseen vertex. Formally, if $S,S'$ are the selected sets
+before and after the swap and $U$ is the unseen set after
+the arrival, then
+\begin{equation}\label{eq:safe}
+N(S')\cap U\subseteq N(S)\cap U,
+\end{equation}
+where $N(S)$ is the set of vertices adjacent to at least
+one member of $S$. The algorithm must be able to certify
+this condition from the revealed information.
+
+\begin{theorem}[Prefix domination]\label{thm:domination}
+On every claw-free graph and for every arrival order, an
+algorithm $A$ accepting every arrival with no selected neighbor
+and otherwise either rejecting or performing a safe swap
+holds at least as many vertices as Greedy after each arrival
+prefix. Moreover, its final advantage is at least the number
+of arrivals freely accepted by $A$, rejected by Greedy,
+and having no unseen neighbor.
+\end{theorem}
+
+\begin{proof}
+Fix an order and let $G_\infty$ be Greedy's final independent
+set. After $t$ arrivals, let $S_t,G_t$ be the selected sets and
+$U_t$ the unseen set. Define
+\[
+\begin{split}
+ C_t&=|\{x\in G_\infty\cap U_t:N(x)\cap S_t\ne\varnothing\}|,\\
+ \Phi_t&=|S_t|-|G_t|-C_t.
+\end{split}
+\]
+Here $C_t$ counts future Greedy selections currently blocked by
+$A$. Think of these as debts: an extra acceptance is useful only
+after accounting for the Greedy choices it may prevent.
+Claw-freeness lets each extra acceptance create at most one
+such debt. We show that $\Phi_t$ is nondecreasing. First ignore
+any swaps and provisionally reject a conflicting arrival $v$
+in $A$.
+\begin{itemize}
+\item Only $A$ accepts: $v$ has an earlier Greedy neighbor.
+Claw-freeness and independence of $G_\infty$ imply that $v$
+can newly block at most one unseen member of $G_\infty$.
+Thus the size difference grows by one and $C$ by at most one.
+\item Only Greedy accepts: $v\in G_\infty$ was blocked by $A$,
+so both the size difference and $C$ decrease by one.
+\item Both accept: $v\in G_\infty$ and therefore has no
+neighbor in $G_\infty$; $C$ cannot increase.
+\item Both reject: the selected sets are unchanged and removing
+$v$ from the unseen set cannot increase $C$.
+\end{itemize}
+Restoring a safe swap preserves the size difference and, by
+\eqref{eq:safe}, cannot increase $C$. Hence $\Phi_t\ge\Phi_0=0$,
+which proves prefix domination. At an arrival counted in the
+second assertion, the size difference grows by one and $C$
+does not change: $\Phi$ increases by one. Since $C_n=0$,
+the final difference is at least the number of such arrivals.
+\end{proof}
+
+Path powers are claw-free: the neighbors to the left of a
+vertex form a clique, as do the neighbors to the right.
+Every swap of $\FNS_k$ satisfies \eqref{eq:safe} because
+its newcomer has no unseen neighbor. Consequently
+$|\FNS_k(t)|\ge|\Greedy(t)|$ for every prefix, regardless
+of the geometry or the arrival order.
+
+The same argument applies to equal-duration instances with
+a known congestion bound $r$: every vertex has at most $2r-2$
+neighbors in two cliques. Use the threshold $2r-2$ in FNS.
+Stopping exchanges at any hard cancellation budget preserves
+prefix domination.
+
+\subsection{Economical Swaps and Exact Chain Analysis}
+
+A safe swap can improve the final cardinality only if it can
+change a future decision.
+Define $\mathrm{EFNS}_k$ by suppressing an eligible swap whenever
+its selected neighbor $u$ has all $2k$ neighbors revealed,
+including the current arrival. For simple chains, let $\Swap_p$
+perform eligible swaps with independent probability $p\in[0,1]$;
+$\mathrm{ESwap}_p$ is its economical counterpart.
+
+\begin{proposition}[Economical swaps]\label{prop:economical}
+Under shared coins, $\mathrm{EFNS}_k$ and $\FNS_k$ (and
+$\mathrm{ESwap}_p$ and $\Swap_p$) have the same size
+after every prefix, and the economical rule never makes
+more cancellations.
+\end{proposition}
+\begin{proof}
+Couple the executions. Initially, and after each arrival, the
+two selected sets have equal size and agree on every vertex
+having an unseen neighbor. At the next arrival this ensures
+identical selected neighbors, hence the same free acceptances
+and eligible swaps. A suppressed swap changes only the
+status of two vertices with no remaining unseen neighbors.
+It cannot affect any later conflict, so the invariant persists.
+\end{proof}
+
+\begin{theorem}[Exact chain performance]\label{thm:exact-swap}\label{thm:exact-family}
+For $p\in[0,1]$, let $H_p$ solve
+\begin{equation}\label{eq:boundary}
+ H_p'=1-H_p-p t(t-H_p),\qquad H_p(0)=0.
+\end{equation}
+The asymptotic ratio of both $\Swap_p$ and $\mathrm{ESwap}_p$ is
+\[
+ R(p)=2\int_0^1(1-H_p(t))^2\,dt.
+\]
+Their respective cancellation counts, divided by $n$, converge
+in probability and mean to
+\begin{align*}
+\gamma(p)&=2p\int_0^1 H_p(t)(t-H_p(t))\,dt,\\
+\eta(p)&=2p\int_0^1 t(1-t)(t-H_p(t))\,dt.
+\end{align*}
+For every $\beta>\eta(p)$, capping $\mathrm{ESwap}_p$ at
+$\lfloor\beta n\rfloor$ cancellations preserves $R(p)$.
+In particular $R(1)\approx0.9008$, $\gamma(1)\approx0.1445$,
+and $\eta(1)\approx0.0453$.
+\end{theorem}
+
+\begin{proof}
+Assign independent uniform arrival times to vertices and
+independent coins to eligible swaps. Consider a one-sided infinite path. Let $H_p(t)$ be the
+probability that its endpoint is selected at time $t$ under
+$\Swap_p$, with the endpoint unable to swap on its own arrival.
+This is precisely the boundary process seen on either side
+of an unseen vertex. The process is well-defined
+for $t<1$: the first unseen vertex separates its revealed component
+from the rest, and this vertex exists almost surely.
+
+\emph{The boundary equation.}
+The endpoint gains selection only at its own arrival.
+Conditional on that arrival at time $t$, its neighbor is
+selected with probability $H_p(t)$, since the unseen endpoint
+separates the remaining half-line. Thus the gain density
+is $1-H_p(t)$. The endpoint loses selection only when its
+neighbor arrives and swaps it out. At that time, the endpoint
+is selected exactly if it has already arrived (probability $t$);
+the next vertex on the other side must have arrived but be
+unselected (probability $t-H_p(t)$). These events are independent:
+the arriving neighbor separates the two sides. With coin
+probability $p$, the loss density is $pt(t-H_p(t))$.
+Subtracting the loss from the gain gives \eqref{eq:boundary}.
+Equivalently, integrating these densities from $0$ to $t$
+gives the corresponding integral equation, which has a unique
+continuously differentiable solution.
+
+\emph{Output and cancellation rates.}
+An interior arriving vertex increases the selected-set size
+precisely when neither neighbor is selected. Conditional on time
+$t$, the two half-lines are independent, hence this event has
+probability $(1-H_p(t))^2$. A swap is cardinality-neutral.
+For ordinary Swap, a cancellation needs one selected neighbor
+and one already arrived but unselected neighbor, giving
+density $2pH_p(t)(t-H_p(t))$.
+For economical Swap a cancellation also requires the selected
+neighbor to have an unseen outward neighbor (away from the
+arrival). On the left this means the neighbor has arrived but
+the vertex beyond it has not, with probability $t(1-t)$;
+it is then necessarily selected. On the right the arrived,
+unselected neighbor has probability $t-H_p(t)$.
+Proposition~\ref{prop:economical} guarantees agreement at
+both exposed neighbors. Independence and symmetry give
+$2pt(1-t)(t-H_p(t))$.
+
+\emph{Finite paths and hard budgets.}
+For each of the three bounded arrival indicators, truncate to
+zero unless an unseen vertex occurs within distance $m$ on
+both sides of the arrival. Away from the $2m$ boundary vertices,
+the expected truncation error is at most
+$2\int_0^1 t^m\,dt=2/(m+1)$.
+A truncated indicator depends only on the arrival times and
+coins within distance $m$, so the variance of its sum is
+$O(nm)$. For fixed $m$, Chebyshev's inequality gives
+convergence of its normalized sum to its expectation;
+Markov's inequality controls the discarded fraction.
+For fixed $m$, the truncated expectations agree with those
+on the infinite path except at the boundary. Their limiting
+means approach the untruncated integrals as $m\to\infty$
+by the same error bound. Taking $n\to\infty$ first gives
+convergence in probability, and boundedness gives convergence in mean.
+The first integral is multiplied by two because
+$\OPT(P_n)=n/2+O(1)$. For $\beta>\eta(p)$, the uncapped economical
+execution exceeds the budget with probability $o(1)$;
+on all other orders the capped execution agrees with it.
+
+For $p=0$, $H_0(t)=1-e^{-t}$, giving the classical ratio.
+For $0\le a<b\le1$, put $W=H_a-H_b$. Subtracting
+the two boundary equations gives
+\[
+ W'+(1-at)W=(b-a)t(t-H_b),\quad W(0)=0.
+\]
+Since $0\le H_b\le t$, comparison first yields $H_b\le H_0<t$
+for $t>0$. The right-hand side is then positive, so $W(t)>0$.
+Consequently $R(p)$ and $\eta(p)$ are strictly increasing
+in $p$; continuity follows from the linear boundary equation.
+Finally, at $p=1$, the solution is
+\[
+ H_1(t)=e^{t^2/2-t}\int_0^t(1-s^2)e^{s-s^2/2}\,ds,
+\]
+which gives the stated numerical constants.
+\end{proof}
+
+In particular the deterministic economical rule achieves ratio approximately
+$0.9008$ with a hard budget $\lfloor0.046n\rfloor$.
+More generally, for a hard budget $\lfloor\beta n\rfloor$ with
+$0<\beta\le\eta(1)$, the optimal randomized asymptotic ratio
+is at least $R(\eta^{-1}(\beta))$: choose any smaller swap
+probability and approach the inverse by continuity.
+For $\beta>\eta(1)$, use $p=1$. This gives a continuous
+achievable trade-off in the sense of a supremum of guarantees,
+not the optimal budget--performance curve.
+
+
+\paragraph{Higher path powers.}
+For every fixed $k$, the safe rule $\FNS_k$ strictly improves
+the classical lattice-parking ratio
+$\rho_k=(k+1)\int_0^1\exp(-2\sum_{j=1}^k(1-t^j)/j)\,dt$
+\cite{rsa}. A fixed arrival pattern in a window of $5k+4$
+vertices produces a strict gain without any compensating loss,
+by prefix domination. Appendix~\ref{app:gains} gives the
+quantitative proof, including the strict improvement and a
+hard-budget version.
+
+\section{Parity-Swap: Minimizing Irreversible Loss}\label{sec:parity}
+\ai
+
+Safe swaps protect the current schedule size. To go further,
+we protect a different quantity: the best schedule that is
+still attainable after the irreversible decisions made so far.
+This changes the decision problem into a comparison of two
+parity events.
+
+\begin{theorem}[Analytic chain guarantee]\label{thm:parity}
+There is a deterministic online algorithm, requiring neither
+$n$ nor hidden path indices, with $\rho_{\alg}(1)>0.9206$.
+\end{theorem}
+
+\subsection{The remaining optimum}
+Let $R$ be the set of all permanently discarded vertices, and let
+$S$ be the current independent set. Our potential is simply
+\begin{equation}
+                 \Phi=\alpha(P_n-R),
+\label{eq:remaining-optimum}
+\end{equation}
+where $\alpha$ denotes independence number. Initially
+$\Phi=\OPT(P_n)=\lceil n/2\rceil$, and after the last arrival
+$\Phi=|S|$. This potential is not information that the algorithm needs
+to know; it is the offline optimum subject only to the irreversible
+decisions already made.
+
+If a new vertex conflicts with no selected vertex, accepting it
+does not change $\Phi$. Suppose instead that it conflicts with one or
+two selected vertices. Let $L$ and $H$ be the numbers of vertices
+in the accessible path component strictly to its left and right.
+Rejecting it reduces $\Phi$ by one exactly when $L$ and $H$ are
+both even. Accepting it and revoking every conflicting selected vertex
+reduces $\Phi$ by one exactly when $L$ and $H$ are both odd.
+Indeed, a path on $s$ vertices has independence number $\lceil s/2\rceil$.
+On rejection the two remaining components have lengths $L,H$.
+If there is one conflicting selected vertex, revoking it changes these
+lengths to $L-1,H+1$, or vice versa. If there are two, the remaining
+components have lengths $L-1,1,H-1$. The claims follow in all three
+cases. In particular every arrival loses at most one unit of potential.
+
+Thus, instead of guessing an entire optimum independent set, the
+algorithm need only decide which of two parity events is less likely.
+
+\subsection{The parity rule}
+In spatial order, a revealed vertex is of type $R$ if permanently
+discarded, $B$ if selected and having a revealed immediate neighbor,
+and $I$ if selected but having no revealed immediate neighbor.
+A gap between consecutive revealed vertices is \emph{open} if
+the vertices do not conflict (at least one intervening vertex is
+unrevealed); otherwise it is closed.
+
+An interior cluster is a sequence of the form
+\[
+ T_a\ \cdots\ I\ \cdots\ I\ \cdots\ T_b,
+ \qquad T_0=R,\quad T_1=B,
+\]
+where every indicated gap is open, and there are $m\ge0$ internal
+isolated selections $I$. Its type is $(a,m,b)$ (Figure~\ref{fig:parity-cluster}). Number its $m+1$ gaps
+from $0$ to $m$.
+
+From the first arrival onward, apply the parity rule in every
+interior cluster and use Greedy in the two exterior regions.
+If there is no interior cluster, use Greedy. An interior
+cluster becomes eligible for the parity rule as soon as it forms.
+On arrival in an interior cluster, let $j$ be the
+gap of insertion and $e_L,e_R\in\{0,1\}$ indicate whether the newly
+formed left and right gaps are closed. If the newcomer has no selected
+neighbor, accept it. Otherwise define
+\begin{align*}
+ k_L&=j+1-e_L, & k_R&=m-j+1-e_R,\\
+ \sigma_L&=(-1)^{a+1-e_L}, & \sigma_R&=(-1)^{b+1-e_R}.
+\end{align*}
+If the signs agree, accept for positive signs and reject for negative
+signs. If they disagree, follow the sign with the smaller exponent;
+in a tie, accept. On acceptance revoke all conflicting selections.
+We call this rule \alg. It uses only relative spatial order and
+revealed adjacency. Equivalently, for any $0<r<1$, it accepts exactly
+when\begin{equation}\label{eq:parity-rule}
+\sigma_Lr^{k_L}+\sigma_Rr^{k_R}\ge0.
+\end{equation}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1.0cm,y=1cm]
+\foreach \i/\lab/\sty in {0/R/white,1/I/black,2/I/black,3/I/black,4/B/black}{
+ \filldraw[fill=\sty,draw=black] (\i,0) circle(3.2pt);
+ \node[above] at (\i,.14) {$\lab$};
+}
+\foreach \i in {0,1,2,3}{\draw[dashed,gray] (\i+.08,0)--(\i+.92,0);}
+\draw (4.08,0)--(4.92,0);
+\draw[fill=white] (5,0) circle(3.2pt);
+\node[above] at (5,.14) {$R$};
+\draw[decorate,decoration={brace,amplitude=5pt,mirror}] (0,-.27)--(4,-.27) node[midway,below=7pt] {cluster $(R,3,B)$};
+\end{tikzpicture}
+\caption{Dashed connections are open gaps (at least one unseen vertex); solid connections are revealed edges. Filled circles are selected.}
+\label{fig:parity-cluster}
+\end{figure}
+
+In particular, the rule does not estimate hidden gap sizes.
+A sign measures which parity is favored on a side; the
+exponent measures how many unknown gaps attenuate that bias.
+When the sides disagree, the one with fewer unknown gaps
+decides. At the ends of the path we keep Greedy, so no
+unknown boundary index is needed.
+
+\subsection{The random-order law}
+\begin{lemma}[Gap law]\label{lem:gap}
+At arrival fraction $t\in(0,1)$, put $q=1-t$ and $r=t/(2-t)$.
+Conditional on the used observations, any fixed number of open gap
+lengths converge jointly (in probability over the used observations)
+to independent positive geometric random variables with parameter $t$. The limiting arrival rates per open gap,
+in units of arrival fraction, for $(e_L,e_R)=00,01,10,11$ are
+\begin{equation}
+                 \frac qt,\quad 1,\quad 1,\quad \frac tq.
+\label{eq:gap-rates}
+\end{equation}
+The conditional probability of a loss under \alg, at an arrival
+with a conflict in a fixed-length cluster, converges to
+\begin{equation}
+                  \frac{1+xy-|x+y|}{4},
+ \label{eq:parity-loss}
+\end{equation}
+where $x=\sigma_Lr^{k_L}$ and $y=\sigma_Rr^{k_R}$.
+
+\end{lemma}
+The reason is the exchangeability of unrevealed positions:
+conditional on the revealed spatial order and adjacency, the
+hidden gap sizes form a uniform composition. In the limit
+each gap is geometric, and its parity bias is $-r$.
+Multiplying independent biases on each side gives the two
+parity probabilities whose minimum is
+\eqref{eq:parity-loss}. Appendix~\ref{app:parity} proves the
+law, including the isolation and boundary arguments.
+
+\subsection{Counting clusters without terminal types}
+Let $c_m(t)$ be the limiting density of interior clusters with $m$
+internal $I$ vertices.
+
+The total density is independent of the policy among rules accepting every conflict-free arrival:
+\begin{equation}
+                        c_m=t^3q^{m+1}.
+\label{eq:cluster-density}
+\end{equation}
+Indeed revealed runs begin at density $tq$, and a run is nonsingleton
+with probability $t$, singleton with probability $q$. An interior
+cluster is a nonsingleton run followed by $m$ singleton runs and
+then a nonsingleton run. The Bernoulli law gives \eqref{eq:cluster-density} for each fixed
+$m$. For a uniform revealed subset the same result follows by local
+convergence and truncation of the run and gap lengths. The exterior regions are negligible by the isolation argument in Appendix~\ref{app:parity}. Also
+$\sum_{m\ge0}(m+1)c_m=tq$, which is the total open-gap density.
+Taking finite partial sums and using the convergence of the total gap density controls the weighted
+tail uniformly on compact time intervals.
+
+\subsection{Charging losses}
+The two terminal bits of a cluster may agree or disagree.
+Write $E_m$ and $M_m$ for its respective limiting loss rates.
+Let $d_m(t)$ denote the expected limiting density of clusters with
+different terminal bits, along any convergent subsequence.
+We need a lower bound only for $d_1(t)$.
+
+\begin{lemma}[One-cluster balance]\label{lem:one-balance}
+Let $G(t)=2+2\min(t,2q)+2q\min(t,q)$ and
+\[
+ f(t)=t^{-5}\int_0^t s^5G(s)(1-2(t-s))_+\,ds.
+\]
+Then $d_1(t)\ge c_1(t)f(t)$ for $0<t<1$.
+\end{lemma}
+This is a local rate balance: terminal extensions flip a bit,
+and clusters of lengths two and three produce additional
+different-bit clusters (Appendix~\ref{app:parity}).
+
+For bias magnitudes $u\ge v$, opposite rather than equal signs
+increase the loss probability by $v(1-u)/2$.
+Put
+\[
+ H_m=\sum_{j=1}^{m-1}r^{\max(j,m-j)}
+                  (1-r^{\min(j,m-j)}).
+\]
+Single closures have opposite signs for equal terminal bits,
+whereas double closures have equal signs. Summing their rates gives
+\begin{equation}\label{eq:balance-diff}
+ E_m-M_m=H_{m+1}-\frac{t}{2q}H_m.
+\end{equation}
+In particular, $E_1-M_1=r(1-r)>0$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:parity}]
+For all $m\ge2$, bound the contribution by the worse of the
+two terminal types. For $m=1$, use Lemma~\ref{lem:one-balance}.
+The total normalized loss rate is bounded by
+\[
+ \underbrace{\sum_{m\ge1}c_mE_m}_{L_0}
+ +\underbrace{\sum_{m\ge2}c_m(M_m-E_m)_+}_{U}
+ -\underbrace{c_1 f r(1-r)}_{B}.
+\]
+Appendix~\ref{app:parity} evaluates the geometric sums and
+certifies $\int_0^1(L_0+U-B)\,dt<397/10000$.
+
+On compact time intervals, truncate the cluster lengths and apply
+Lemma~\ref{lem:gap}; the weighted tail is controlled by the total
+open-gap density. The exterior regions at any fixed positive arrival
+fraction contain $o(n)$ vertices in expectation and can only shrink.
+The first and last $\varepsilon n$ arrivals lose at most $2\varepsilon n$
+units of potential, up to rounding. Letting $n$ tend to infinity
+and then $\varepsilon$ tend to zero bounds the expected normalized
+loss by the integral above. Since the potential telescopes from
+$\lceil n/2\rceil$ to the final selection size, the ratio is
+strictly greater than $1-2(397/10000)=0.9206$.
+\end{proof}
+
+\section{An Upper Bound Without Revocation and a Strict Separation}
+\label{sec:separation}
+
+We use the irrevocable and revocable ratios defined in
+Section~\ref{sec:model}. In this section $k=1$.
+\begin{theorem}\label{sep:thm:sep-upper}
+Every randomized irrevocable algorithm satisfies
+\[
+                 \rhoI(1)\le
+                 \frac{12671}{13860}<0.9143.
+\]
+This holds even if the algorithm knows $n$.
+\end{theorem}
+
+\begin{corollary}\label{sep:cor:sep}
+Combining Theorem~\ref{sep:thm:sep-upper} with the analytic Parity-Swap
+bound in Theorem~\ref{thm:parity},
+we obtain $\rhoI(1)<\rhoD(1)\le\rhoR(1)$.
+The analytic separation is greater than
+$0.9206-12671/13860>0.0063$.
+\end{corollary}
+The following proof establishes the upper bound without relying on
+an assumption about the irrevocable algorithm's use of geometry.
+
+\subsection{A potential for irrevocable decisions}
+
+Let $S$ be the set already accepted, and $U$ the set of unrevealed
+vertices that have no neighbor in $S$. Since all acceptances are
+mandatory in the final schedule, the best schedule still reachable
+after the decisions made so far is
+\[
+                        \Phi=|S|+\alpha(P_n[U]).
+\]
+This potential is analytical: the algorithm does not know $U$.
+Initially $\Phi=\lceil n/2\rceil$; at termination $\Phi=|S|$.
+Every arrival decreases $\Phi$ by zero or one.
+
+To see the last statement, an arrival adjacent to $S$ must be
+rejected and makes no change to $\Phi$. Otherwise the incoming
+vertex belongs to a component of $P_n[U]$. Let $L$ and $H$ count
+the vertices of that component strictly on its left and right.
+A rejection leaves paths on $L,H$ vertices; an acceptance
+contributes one chosen vertex and leaves paths on
+$(L-1)_+,(H-1)_+$ vertices, where $x_+=\max(x,0)$.
+Using $\alpha(P_j)=\lceil j/2\rceil$ (also for $j=0$), we obtain
+\[
+\begin{array}{c|c}
+\text{Decision}&\text{Condition for losing one unit of }\Phi\\ \hline
+\text{Reject}& L,H\text{ both even}\\
+\text{Accept}& L,H\text{ both odd}.
+\end{array}
+\]
+Thus when the two parities are independent, with biases
+$x=\E[(-1)^L]$ and $y=\E[(-1)^H]$, either decision loses one
+unit with conditional probability at least
+\begin{equation}\label{sep:eq:parity-risk}
+       \frac{(1-|x|)(1-|y|)}4.
+\end{equation}
+Indeed, the two loss probabilities are $(1+x)(1+y)/4$ and
+$(1-x)(1-y)/4$. The bound discards the signs of both biases, so
+it is valid regardless of which earlier decisions set the
+boundaries of the accessible component.
+
+\subsection{Equal-span hidden cells}
+
+Let $m$ be even. Place marker starts at $z_i=9i/5$, for
+$i=0,\ldots,m$. In each cell $[z_i,z_{i+1}]$, use precisely
+one of the following patterns of additional starts:
+\[
+\begin{array}{c|c|c}
+\text{Type}&\text{Interior starts relative to }z_i&
+\text{Consecutive gaps}\\ \hline
+0&9/10&9/10,9/10\\
+1&3/5,6/5&3/5,3/5,3/5.
+\end{array}
+\]
+Patterns are illustrated in Figure~\ref{sep:fig:cells}. Exactly $m/2$
+cells have each type, the choice being uniform among balanced type
+sequences. Thus the number of vertices is fixed:
+$n=5m/2+1$. Every interval has length one; every consecutive gap
+is at most one, and every two consecutive gaps sum to more than
+one. The conflict graph is therefore a simple path for every
+type sequence.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=3cm,y=1cm]
+ \foreach \y/\typ/\seq in {0/0/{0,.9,1.8},-1.15/1/{0,.6,1.2,1.8}}{
+  \node[anchor=east] at (-.13,\y) {type \typ};
+  \draw[gray] (0,\y)--(1.8,\y);
+  \foreach \x [count=\j from 0] in \seq {
+    \filldraw[fill=black,draw=black] (\x,\y) circle(2pt);
+    \pgfmathsetmacro{\lane}{\y+.16+.16*mod(\j,2)}
+    \draw[gray,thin] (\x,\y+.05)--(\x,\lane);
+    \draw[line width=1.1pt] (\x,\lane)--(\x+1,\lane);
+  }
+  \foreach \x in {0,1.8}{\draw[fill=white,draw=black,line width=.9pt] (\x,\y) circle(3pt);}
+ }
+ \foreach \x/\lab in {0/0,.6/{.6},.9/{.9},1.2/{1.2},1.8/{1.8}}
+  {\draw[gray] (\x,-1.31)--(\x,-1.38);\node[below,font=\small] at (\x,-1.38) {$\lab$};}
+ \node[below,font=\small] at (.9,-1.7) {start coordinates};
+\end{tikzpicture}
+\caption{The two equal-span cells. Hollow points are the common
+marker starts, filled points the type-specific starts. The horizontal
+segments show unit intervals; vertical offsets are only for visibility.
+Adjacent cells share the marker at their common endpoint.}\label{sep:fig:cells}
+\end{figure}
+
+For an impossibility proof we may even give the algorithm the
+cell structure, including all marker coordinates and both possible
+patterns. We also generate the random permutation by independent
+uniform arrival times on $[0,1]$ and allow the algorithm to see
+the elapsed time and all previous timestamps. It does not see
+future timestamps or unrevealed type-specific intervals.
+
+A cell is \emph{hidden} when none of its interior vertices has yet
+arrived. Any revealed interior vertex identifies its type uniquely.
+The markers provide no direct information about the types of their
+adjacent cells. Crucially, one hidden complete cell between a vertex
+and a revealed boundary can contribute either one or two internal
+vertices, changing the parity of the corresponding accessible length.
+
+\subsection{Information in an online history}
+
+Write $t$ for the current arrival time and $q=1-t$.
+We first justify using independent hidden parity bits in the limit,
+despite the fixed total number of vertices.
+
+\begin{lemma}[Local posterior law]\label{sep:lem:posterior}
+Fix $0<t<1$. Conditional on the observed history, including a
+current arrival at time $t$, the types of any bounded number of
+hidden cells have, in the limit $m\to\infty$, the same law as
+independent bits with
+\[
+             \Pr(1)=\frac{q}{1+q},\qquad
+             \Pr(0)=\frac1{1+q}.
+\]
+The approximation is in expected total variation, uniformly over
+the online policy and over choices of at most a fixed number of
+hidden cells based on the history. It holds also when conditioning
+on a specified marker arrival, or on an interior arrival in a
+specified cell of a specified type, at time $t$.
+\end{lemma}
+\begin{proof}
+Let $H_0,H_1$ count the still-hidden cells of types $0,1$ after
+including the current arrival. Both counts are observable: the
+total of each type is $m/2$, and the type of every nonhidden cell
+is known. Conditional on the full observation history, all
+assignments of $H_1$ type-$1$ bits to the $H=H_0+H_1$ hidden
+cells have equal likelihood. Indeed, the prior is uniform on
+balanced sequences, revealed coordinates identify the nonhidden
+types, and the probability that none of the hidden interiors
+has arrived is $q^{H_0+2H_1}$, the same for every such assignment.
+Revealed arrival times and the marker observations introduce
+no further distinction. The algorithm's internal random tape,
+independent of the input and arrival times, may also be fixed:
+its decisions are functions of this observed history.
+
+Conditional on the original type sequence, hidden-status indicators
+in different cells are independent with probabilities $q$ and
+$q^2$ for the two types. For a specified arrival conditioned to
+occur at $t$, at most one cell's indicator is affected by the fixed timestamp.
+Elementary variance bounds and Chebyshev's inequality give
+\[
+    H_0/m\xrightarrow{p}q/2,\qquad H_1/m\xrightarrow{p}q^2/2.
+\]
+In particular $H\to\infty$ and $H_1/H\xrightarrow{p}q/(1+q)$.
+For $b$ specified hidden cells, their posterior is sampling
+$b$ labels without replacement from $H$ labels with $H_1$ ones.
+Its total variation distance from $b$ independent Bernoulli
+bits with parameter $q/(1+q)$ is bounded by
+\[
+  \min\left(1,\frac{\binom b2}{H}
+           +b\left|\frac{H_1}{H}-\frac{q}{1+q}\right|\right)
+\]
+when $H\ge b$; use the bound $1$ otherwise. The first term
+couples sampling with and without replacement, and the second
+couples Bernoulli parameters. For bounded $b$ this bound tends
+to zero in expectation, uniformly in the chosen cells and
+the policy, proving the lemma.
+\end{proof}
+
+\subsection{The loss caused by a hidden cell}
+
+At a current arrival $v$, scan left and right until the nearest
+previously revealed vertex in each direction. Let $K_L,K_H$ count
+the complete hidden cells crossed on the respective sides.
+For a marker, the scan begins in the adjacent cell. For an interior
+vertex, the scan first traverses the portion of its own cell on that
+side, including the marker at the end of that portion. A cell is
+counted if its entire interior lies strictly between $v$ and the
+first revealed vertex (a marker at the cell's far endpoint may
+be that revealed vertex). If the path ends before a revealed vertex,
+stop at the end. All these counts are observable. The type of a
+partially traversed cell is known, since an interior vertex of it
+is either $v$ or the revealed stopping vertex.
+
+Suppose that both $K_L,K_H$ are positive. Each side then contains
+at least one unrevealed vertex between $v$ and the nearest earlier
+revealed vertex. Consequently $v$ is free to be accepted, regardless
+of earlier decisions. If the preceding revealed vertex on a
+side was rejected, the accessible length is the number of
+unrevealed vertices before it; if it was accepted, subtract one,
+since its adjacent unrevealed vertex is unavailable. At the path
+end with no prior revealed vertex, no such subtraction is needed.
+In particular, each complete hidden cell contributes $1$ or $2$
+to that length. All the other contributions, including any
+subtraction, are fixed by the history.
+
+By Lemma~\ref{sep:lem:posterior}, for a bounded scan the two parity
+biases have limiting magnitudes
+\[
+           \beta^{K_L},\qquad\beta^{K_H},
+           \qquad \beta=\frac{1-q}{1+q}.
+\]
+The signs can depend on the earlier choices, but their magnitudes
+do not. The posterior for the hidden bits on the two sides is
+asymptotically independent for bounded scans. By \eqref{sep:eq:parity-risk},
+the conditional expected loss is therefore bounded below,
+up to the total variation error, by
+\begin{equation}\label{sep:eq:loss}
+        \frac14(1-\beta^{K_L})(1-\beta^{K_H}).
+\end{equation}
+When one count is zero the right-hand side is zero, so the bound
+still holds by nonnegativity of the potential loss.
+
+\paragraph{The limiting scan from a marker.}
+For a fixed $t$, any finite window of cells of the balanced input
+converges in distribution to independent fair types. The arrival
+times remain independent uniform variables, including after
+conditioning on the current vertex's time and, for an interior
+vertex, its type. In this limiting model a cell's entire interior
+is unseen with probability
+\[
+                         a=\frac{q+q^2}{2}.
+\]
+In one direction from a marker, a scan crosses at least $j$
+hidden cells precisely when their interiors are unseen and
+the $j-1$ intermediate markers are unseen. The marker at
+the far endpoint of cell $j$ may or may not have arrived.
+Thus, if $K$ is the number of hidden cells crossed,
+$\Pr(K\ge j)=a^j q^{j-1}$ for $j\ge1$.
+Summing the geometric series gives a simple expression:
+\begin{align}
+ F(t):=\E[1-\beta^K]
+ &= (1-\beta)\sum_{j\ge1}\beta^{j-1}\Pr(K\ge j)\notag\\
+ &=\frac{a(1-\beta)}{1-aq\beta}
+   =\frac{q^2}{1-tq^2/2}.\label{sep:eq:F}
+\end{align}
+
+\paragraph{The three kinds of arrival.}
+From a marker, the two outward scans involve disjoint sets
+of independent limiting cells and vertices. Thus the expected
+lower bound in \eqref{sep:eq:loss} is $F(t)^2/4$.
+For the unique interior vertex of a type-$0$ cell, both
+scans must first pass an unseen marker; these are independent
+events of probability $q$. For either interior vertex of
+a type-$1$ cell, the two scans must between them pass two
+unseen markers and the other interior vertex, giving factor
+$q^3$. Consequently the lower bounds for the three kinds of
+arrival are, respectively,
+\begin{equation}\label{sep:eq:kinds}
+             \frac{F(t)^2}{4},\qquad
+             \frac{q^2F(t)^2}{4},\qquad
+             \frac{q^3F(t)^2}{4}.
+\end{equation}
+
+\paragraph{Justification for arbitrarily long scans.}
+For completeness, fix a positive integer $b$ and discard
+vertices at distance at most $b+2$ cells from either endpoint,
+and arrivals for which there is no earlier revealed marker
+among the first $b$ external markers on either side.
+The endpoint exclusion costs $O(b)$ vertices. At fixed time
+$t$, the second exclusion has probability at most $2q^b$,
+by independence of the marker timestamps. On the retained
+events each scan is confined to at most $b+2$ cells,
+so Lemma~\ref{sep:lem:posterior} gives a vanishing expected
+error in \eqref{sep:eq:loss}, uniformly over the algorithm.
+The distribution of these finite local scans converges to the
+independent-cell model just used. First let $m\to\infty$
+with $b$ fixed and then let $b\to\infty$. Since losses and the
+expression in \eqref{sep:eq:loss} are bounded by one, the lost
+contribution tends to zero at each $t\in(0,1)$, yielding
+\eqref{sep:eq:kinds} as asymptotic lower bounds. This argument
+does not assume the hidden bits for an unbounded collection
+are independent.
+
+\subsection{An elementary integral proves the separation}
+
+There are $m+1$ marker vertices, $m/2$ interiors of type-$0$
+cells, and $m$ interiors of type-$1$ cells, among $n=5m/2+1$
+vertices. Select a uniformly random actual vertex. Conditional
+on its time being $t$, the preceding arguments lower-bound its
+expected potential loss, asymptotically, by the corresponding
+weighted average of \eqref{sep:eq:kinds}.
+The times of all actual vertices are uniform, including the time of a vertex sampled uniformly from the input independently of its timestamps. Thus linearity of expectation and Fatou's lemma for the nonnegative
+conditional losses give
+\begin{align}
+ \liminf_{m\to\infty}\frac{\E(\lceil n/2\rceil-|S|)}n
+ &\ge\frac1{10}\int_0^1
+        F(t)^2(1+\tfrac12q^2+q^3)\,dt.\label{sep:eq:integral}
+\end{align}
+In particular the bound is independent of the decisions made
+by the algorithm; it allows an arbitrary randomized policy.
+
+A finite rational lower bound on the integral is enough.
+By $(1-u)^{-2}\ge1+2u$ for $0\le u<1$ and
+\eqref{sep:eq:F}, we have $F(t)^2\ge q^4(1+tq^2)$.
+Hence the right-hand side of \eqref{sep:eq:integral} is at least
+\[
+ \frac1{10}\int_0^1 q^4(1+tq^2)(1+\tfrac12q^2+q^3)\,dt
+ =\frac1{10}\left(\frac15+\frac1{14}+\frac18+\frac1{56}
+ +\frac1{180}+\frac1{110}\right)=\frac{1189}{27720}.
+\]
+Here $q=1-t$, $\int_0^1 q^j\,dt=1/(j+1)$, and
+$\int_0^1 tq^j\,dt=1/((j+1)(j+2))$.
+
+The potential telescopes from $\lceil n/2\rceil$ to $|S|$.
+Since $\lceil n/2\rceil/n\to1/2$, the expected ratio on
+our balanced input distribution is at most, in the limit superior,
+\[
+                1-2\frac{1189}{27720}
+                  =\frac{12671}{13860}.
+\]
+For each even $m$, averaging over the balanced type sequences
+gives at least one fixed realization with no greater expected
+ratio (expectation over arrival order and internal randomness).
+The input is thus fixed before the arrival permutation is sampled.
+The subsequence $n=5m/2+1$ suffices for the limit inferior
+defining the worst-realization ratio. This proves
+Theorem~\ref{sep:thm:sep-upper}. The proof uses neither a computational
+certificate nor an assumption about the policy's use of geometry.
+
+
+
+\section{Upper Bounds via Hidden Phases}\label{sec:upper}
+\ai
+
+We now exploit the fact that irreversible decisions may be
+required before the full geometry is revealed.
+Even with revocation, an algorithm observing the same intervals
+in different realizations may permanently lose a vertex whose
+position is still hidden. Repeated gadgets turn these local
+losses into a global cardinality deficit.
+
+\subsection{Forbidden Phases}
+Partition the path into consecutive $d$-blocks $B_1,B_2,\ldots$,
+with a possibly shorter final block. Each block is a clique.
+The \emph{phase} of vertex $i$ is $(i-1)\bmod d$.
+If two consecutive blocks are occupied by selected vertices
+of phases $u,v$, respectively, then their index difference
+$d+v-u$ is at least $d$; thus $u\le v$.
+Across a run of occupied blocks, selected phases are
+nondecreasing. An empty block is the only way to reset
+the phase. When $k=1$, a forbidden phase $0$ forces phase
+$1$ until an empty block occurs; a later block forbidding
+phase $1$ therefore forces a loss. If $Z$ complete blocks are empty, then
+$|S|\le\OPT-Z$ for the final selected set $S$.
+
+\begin{lemma}[Forbidden-phase counting]\label{lem:count}
+Suppose $M$ distinct complete blocks have independent
+uniform forbidden phases in $\{0,\ldots,d-1\}$, in spatial
+order. Any independent set avoiding these phases leaves
+at least $M/d^2-1$ complete blocks empty in expectation.
+\end{lemma}
+\begin{proof}
+If marked blocks contain forbidden phases $0,1,\ldots,d-1$
+as a subsequence, at least one block between its first and
+last marked blocks must be empty. Otherwise monotonicity and
+the forbidden phase $0$ force a selected phase at least $1$
+in the first marked block; the next forbidden phase then
+forces a selected phase at least $2$, and so on. The last
+phase would have to be at least $d$, impossible.
+
+Scan the $M$ forbidden phases from left to right, seeking
+$0,1,\ldots,d-1$ in turn and restarting after each completion.
+Conditional on the past, each scanned phase matches the
+currently sought phase with probability $1/d$. Thus the
+number $H$ of matches has expectation $M/d$, and the scan
+completes $\lfloor H/d\rfloor$ subsequences with disjoint
+spatial ranges. Each forces a different empty block, so
+$\E Z\ge\E\lfloor H/d\rfloor\ge M/d^2-1$.
+\end{proof}
+
+To generate uniform forbidden phases, concatenate $K$
+gadgets, each adding $L$ vertices, whose common witness
+coordinates do not depend on the gadget's independent uniform
+type $T\in\{0,\ldots,d-1\}$. Type $T$ shifts the path
+indices of its witnesses by $T$ without changing gadget
+size or translating other gadgets. A gadget succeeds
+with probability $p$ when a conflicting pair of common
+witnesses arrives before any type-specific interval of
+that gadget; commitment occurs when such a pair first
+appears. Success and commitment depend only on the abstract
+permutation, not on types. Assume the witnesses of different
+gadgets lie in distinct, spatially ordered complete blocks.
+
+\begin{lemma}[Hidden-phase transfer]\label{lem:transfer}
+For such a family, with $KL+O_k(1)$ vertices,
+every randomized online algorithm satisfies
+\[
+\E Z\ge Kp/d^2-1,\qquad
+\rhoR(k)\le 1-\frac{p}{dL}.
+\]
+The upper bound holds against instances fixed before arrival.
+\end{lemma}
+\begin{proof}
+At commitment, at least one member of the conflicting
+pair is not selected and cannot be reaccepted. Choose such
+a witness based on the observed history, fixing a forbidden
+phase.
+
+Condition on the abstract permutation, unsuccessful gadget
+types, and internal random bits. The $M$ successful gadgets
+and their commitment times are now fixed; their types remain
+independent and uniform. List them in commitment order.
+At the $i$th commitment, no type-specific interval of gadget
+$i$ or of any later-committing successful gadget has appeared.
+Thus its chosen witness can depend on previous successful
+types but not on current or later types. Its forbidden phase is
+\[
+F_i=T_i+a_i(T_1,\ldots,T_{i-1})\pmod d
+\]
+for a function determined by the conditioned information.
+Conditional on previous types, $F_i$ is uniform. The chain
+rule gives joint uniformity of all $M$ forbidden phases,
+which remains true in spatial order. Lemma~\ref{lem:count}
+gives $\E[Z\mid M,\text{conditioned information}]\ge M/d^2-1$.
+Since $\E M=Kp$, averaging and $\OPT=KL/d+O_k(1)$ prove the
+expected ratio bound as $K\to\infty$.
+Averaging over the hidden types shows that for every algorithm
+and each $K$ some fixed realization satisfies the bound.
+Hence the worst-case asymptotic ratio, a limit inferior over
+input lengths, is at most $1-p/(dL)$.
+\end{proof}
+
+\subsection{Simple Chains}
+\begin{theorem}\label{thm:chain-upper}
+Even randomized algorithms satisfy
+$\rhoR(1)\le1-23/1512\approx0.9848$.
+\end{theorem}
+\begin{proof}
+Each gadget has six common central starts $0,0.75,\ldots,3.75$.
+On one flank add one start at distance $0.95$ from the central
+endpoint, and on the other add two at distances $0.55,1.10$.
+The two equiprobable types reverse the flanks, shifting every
+central phase by one. Space successive central runs so the
+last start of one and first start of the next are $2.75$ apart.
+The junction gaps are $0.55,0.70$, or $0.85$. All consecutive
+gaps lie in $(0.5,1]$, so the concatenation is a simple path
+with $L=9$ vertices per gadget. With an even number of gadgets,
+all blocks are complete, and distinct gadgets' central vertices
+lie in disjoint block ranges.
+
+A gadget succeeds if an adjacent pair of central vertices
+appears before the three type-specific vertices.
+Failure means the set of preceding central vertices is
+independent in $P_6$. There are $\binom{7-j}{j}$ independent
+$j$-subsets, each preceding the first specific vertex with
+probability $3j!(8-j)!/9!$. Thus
+\[
+p=1-\sum_{j=0}^3\binom{7-j}{j}\frac{3j!(8-j)!}{9!}
+=\frac{23}{84}.
+\]
+Lemma~\ref{lem:transfer} gives $1-p/(2L)=1-23/1512$.
+\end{proof}
+
+\subsection{General Path Powers}
+\begin{theorem}\label{thm:general-upper}
+For every $k\ge1$, with $d=k+1$, randomized algorithms satisfy
+\begin{equation}\label{eq:cubic-upper}
+\rhoR(k)\le 1-
+\frac{1}{3d(3d-1)(3d+1)}.
+\end{equation}
+In particular, as $k\to\infty$,
+\begin{equation}\label{eq:asymptotic-upper}
+\rhoR(k)\le1-\left(\tfrac1{27}-o(1)\right)k^{-3}.
+\end{equation}
+\end{theorem}
+Appendix~\ref{app:finite} gives additional finite-$k$ bounds
+using a different, uniform-type construction.
+
+
+
+\noindent\begin{minipage}{\columnwidth}
+\centering
+\begin{tikzpicture}[x=1.35cm,y=1cm,line cap=round,
+ common/.style={draw=black,line width=1.05pt},
+ specific/.style={draw=gray,dashed,line width=.9pt}]
+% k=2, d=3, alpha=5/12, D=17/12.
+\foreach \T/\Y in {0/0,1/-1.2}{
+  \node[anchor=east,font=\footnotesize] at (-1.53,\Y+.25){$T=\T$};
+  \pgfmathtruncatemacro{\leftcount}{2+\T}
+  \pgfmathtruncatemacro{\rightcount}{3-\T}
+  % Type-specific left and right intervals.
+  \foreach \j in {1,...,\leftcount}{
+    \pgfmathsetmacro{\x}{-\j*(17/12)/(3+\T)}
+    \pgfmathsetmacro{\yy}{\Y+.25*mod(6-\j,3)}
+    \draw[specific] (\x,\yy)--({\x+1},\yy);
+  }
+  \foreach \j in {1,...,\rightcount}{
+    \pgfmathsetmacro{\x}{5/4+\j*(17/12)/(4-\T)}
+    \pgfmathsetmacro{\yy}{\Y+.25*mod(3+\j,3)}
+    \draw[specific] (\x,\yy)--({\x+1},\yy);
+  }
+  % Common extremes, separate low lane for visual identification.
+  \draw[common] ({-17/12},{\Y-.25})--({-17/12+1},{\Y-.25});
+  \draw[common] ({8/3},{\Y-.25})--({8/3+1},{\Y-.25});
+  % Common central intervals; phases are relative to the left extreme.
+  \foreach \j in {0,...,3}{
+    \pgfmathsetmacro{\x}{\j*5/12}
+    \pgfmathsetmacro{\yy}{\Y+.25*mod(\j,3)}
+    \pgfmathtruncatemacro{\ph}{mod(\j+\T,3)}
+    \draw[common] (\x,\yy)--({\x+1},\yy);
+    \node[above,font=\scriptsize,inner sep=.8pt] at ({\x+.5},\yy){\ph};
+  }
+}
+\end{tikzpicture}
+\captionof{figure}{Binary gadget for $k=2$ ($d=3$). Solid segments are
+common intervals; dashed segments depend on the type.
+The four central intervals have the same coordinates but their
+phases (shown above them) shift by one. Vertical offsets
+are only for visibility.}
+\label{fig:binary-gadget}
+\end{minipage}
+
+\begin{proof}
+\emph{Binary gadgets.}
+Consecutive start-time gaps in $(1/d,1/k)$ ensure that
+every $k$ consecutive gaps sum to less than one and every
+$d$ consecutive gaps to more than one, giving a path power.
+Fix $d+1$ common central intervals with consecutive
+start-time gaps $\alpha\in(1/d,1/k)$, and two common extremes at
+distance $D$ beyond the first and last central starts,
+where $(d+1)/d<D<d/k$ (Figure~\ref{fig:binary-gadget}). For an independent uniform type
+$T\in\{0,1\}$, subdivide the left flank into $d+T$ equal gaps
+and the right flank into $d+1-T$ equal gaps. All gaps are in
+$(1/d,1/k)$, so concatenating gadgets by identifying successive
+extremes again gives a path power. Each gadget has $h=2d-1$
+type-specific intervals and adds $L=3d+1$ vertices.
+The central vertices shift by one index when the type changes,
+while the extreme indices and all common coordinates stay fixed.
+Central vertices in different gadgets belong to distinct,
+spatially ordered complete blocks.
+
+\emph{A uniformly sampled target phase.}
+Ignore the two extremes of each gadget. Among its $3d$
+remaining vertices, call the gadget successful if the first
+two to arrive are a consecutive pair of central vertices.
+The $d$ such pairs are equally likely, so the success
+probability is
+\[
+ p=\frac{d}{\binom{3d}{2}}=\frac{2}{3(3d-1)}.
+\]
+For each pair there is a unique target phase $a$ such that
+its phases are $(a-1,a)$ for type $0$ and $(a,a+1)$ for
+type $1$, with phases taken modulo $d$. As the pair ranges
+over the $d$ consecutive central pairs, $a$ ranges over
+all $d$ phases exactly once. Conditional on success, its
+target phase is thus uniform.
+
+At the second arrival of the pair at least one of its
+two conflicting vertices has been permanently discarded.
+Choose one such vertex, breaking ties deterministically.
+Exactly one of the two hidden types makes this chosen
+vertex have phase $a$. Call the success \emph{matched} if
+this happens. A matched gadget supplies a permanently
+forbidden target phase.
+
+\emph{Independence of the matched phases.}
+Condition on the abstract arrival permutation, the types
+of the unsuccessful gadgets, and the algorithm's random
+bits. Order the successful gadgets by the arrival of their
+second central witness. Before the commitment of any
+successful gadget, none of its type-specific vertices has
+appeared; the same holds for all successful gadgets committing
+later. Since common coordinates do not depend on the type,
+the choice of discarded witness at each commitment can
+depend on earlier successful types but not on its own or
+later successful types. Its conditional probability of being
+matched is exactly $1/2$, even given all earlier types.
+By the chain rule, the match indicators are independent
+fair bits under the conditioning.
+
+The sets of $3d$ nonextreme vertices of different gadgets
+are disjoint. Their relative permutations are independent,
+so their success indicators are independent and, conditional
+on the successful set, its target phases are independent
+uniform phases. The preceding conditional fair-bit result
+means that the matched subset, given the successful set,
+is a uniform independent thinning, regardless of the
+abstract permutation: every particular subset of $m$
+successful gadgets is the matched subset with probability
+$2^{-m}$. In particular, conditioning further on which
+gadgets are matched cannot bias the target phases. Thus the
+matched target phases are independent uniform phases in
+spatial order, and their witness blocks are distinct and complete.
+
+\emph{Counting the losses.}
+Concatenate $K$ gadgets. If $M$ are matched, then
+Lemma~\ref{lem:count}, conditional on the matched set,
+gives an expected number of empty complete blocks at least
+$M/d^2-1$. Since $\E M=Kp/2$, we have
+\[
+ \E Z\ge \frac{Kp}{2d^2}-1 .
+\]
+There are $KL+1$ vertices and $\OPT=KL/d+O(1)$.
+Averaging over the hidden types shows that for every algorithm
+some fixed realization incurs at least this expected deficit.
+Letting $K\to\infty$ at fixed $k$ therefore gives
+\[
+ \rhoR(k)\le 1-\frac{p}{2dL}
+ =1-\frac{1}{3d(3d-1)(3d+1)} .
+\]
+The denominator is $27k^3+O(k^2)$, proving
+\eqref{eq:asymptotic-upper}.
+\end{proof}
+
+\section{Advice lower bounds for exact optimality}
+\label{advice:sec:advice-extension}
+
+Our main results concern the expected performance of online
+algorithms under uniformly random arrival orders. Here we
+consider a complementary question: how much information
+about the future is needed to guarantee an exactly optimal
+solution in every arrival order? We show that even allowing
+revocations, exact optimality on simple chains requires a
+linear number of advice bits.
+
+Let $\operatorname{Adv}(n)$ denote the minimum worst-case
+number of advice bits required by a deterministic revocable
+online algorithm to output a maximum independent set on
+every unit-interval simple chain of $n$ vertices, under
+every arrival order. As in our model, rejected or revoked
+intervals cannot be accepted later. The algorithm may have
+unrestricted memory and may know $n$.
+
+We refine the short/long connector construction
+of~\cite{llp}. The key is to prescribe the number of long
+connectors, thereby fixing the input length, and to bound
+the number of resulting instances compatible with a single
+prefix decision. Write
+\[
+H_2(p)=-p\log_2p-(1-p)\log_2(1-p)
+\]
+for the binary entropy function.
+
+\begin{theorem}\label{advice:thm:advice-all-n}
+Let $\gamma$ be the unique positive solution of
+\[
+2^{-3\gamma}+2^{-4\gamma}=1,
+\qquad
+\gamma \approx 0.2878.
+\]
+For every sufficiently large integer $n$,
+\[
+\operatorname{Adv}(n)\ge
+\begin{cases}
+\gamma n-\frac12\log_2 n-O(1),
+& n\text{ odd},\\[2mm]
+\gamma n-\frac32\log_2 n-O(1),
+& n\text{ even}.
+\end{cases}
+\]
+In particular,
+\[
+\operatorname{Adv}(n)\ge
+\gamma n-\frac32\log_2 n-O(1)
+\]
+for all sufficiently large $n$.
+\end{theorem}
+
+\begin{proof}
+\emph{A common prefix and hidden connectors.}
+Fix integers $\ell\ge2$ and $0\le r\le\ell-1$.
+For $i=1,\ldots,\ell$, introduce two unit intervals
+$I_i,J_i$ whose left endpoints are
+\[
+\frac{51}{20}(i-1)
+\quad\text{and}\quad
+\frac{51}{20}(i-1)+\frac34,
+\]
+respectively. Reveal all $2\ell$ intervals in a fixed
+order, independently of the choices made below.
+
+These intervals form $\ell$ pairwise disjoint overlapping
+pairs: $I_i$ overlaps $J_i$, while intervals belonging
+to distinct pairs do not overlap. Thus, at most one
+interval from each pair can be selected.
+
+The distance between the left endpoints of $J_i$ and
+$I_{i+1}$ is $9/5$. For each $i<\ell$, fill this gap
+in one of two ways:
+\begin{itemize}
+\item A \emph{short connector} consists of one interval
+whose left endpoint is $9/10$ to the right of that
+of $J_i$.
+\item A \emph{long connector} consists of two intervals
+whose left endpoints are $3/5$ and $6/5$ to the
+right of that of $J_i$.
+\end{itemize}
+Reveal all connectors after the common prefix, and
+require exactly $r$ of the $\ell-1$ connectors to
+be long.
+
+In every completed instance, consecutive left-endpoint
+gaps belong to
+\[
+\left\{\frac35,\frac34,\frac9{10}\right\},
+\]
+and the sum of any two consecutive gaps exceeds one.
+Consequently, consecutive intervals overlap, whereas
+nonconsecutive intervals are disjoint. The overlap
+graph is therefore a simple path.
+
+Every completed instance has exactly
+\[
+n=2\ell+(\ell-1-r)+2r=3\ell-1+r
+\]
+vertices. Choosing the locations of the $r$ long
+connectors gives
+\[
+N=\binom{\ell-1}{r}
+\]
+distinct instances, all with the same input length
+and the same arrival prefix.
+
+Number the vertices of each completed path from
+left to right. For each initial pair, define
+\[
+b_i=
+\begin{cases}
+0,& I_i\text{ has an odd path position},\\
+1,& J_i\text{ has an odd path position}.
+\end{cases}
+\]
+Exactly one member of each pair occupies an odd
+position, so $b_i$ is well defined.
+
+A short connector places the first vertex of the
+next pair three positions after the first vertex
+of the current pair, reversing its parity. A long
+connector advances four positions and preserves
+parity. Thus,
+\[
+b_{i+1}=
+\begin{cases}
+1-b_i,&\text{short connector},\\
+b_i,&\text{long connector}.
+\end{cases}
+\]
+Since $b_1=0$, the vector $(b_1,\ldots,b_\ell)$
+uniquely determines the connector pattern.
+
+\medskip
+\noindent\emph{Optimal independent sets of a path.}
+The distinction between odd and even input lengths
+comes from the structure of maximum independent sets.
+
+If $n$ is odd, the unique maximum independent set
+consists of all odd-positioned vertices.
+
+If $n=2a$, every maximum independent set has the form
+\begin{equation}\label{advice:eq:even-path-maximum-set}
+\{1,3,\ldots,2t-1\}
+\;\cup\;
+\{2t+2,2t+4,\ldots,2a\},
+\qquad 0\le t\le a.
+\end{equation}
+To see this, an independent set of size $a$ leaves
+$a$ vertices unselected. At least $a-1$ of these
+must separate consecutive selected vertices.
+Hence exactly one unselected vertex remains beyond
+these mandatory separators. It may occur at an
+endpoint, or it may create a pair of consecutive
+unselected vertices between two selected vertices.
+
+Equivalently, every optimum follows the odd-position
+pattern up to a single \emph{switch}, and the
+even-position pattern thereafter. The switch is
+either at an endpoint or between two consecutive
+unselected vertices. In particular, an optimum
+can omit both members of at most one initial pair.
+
+\medskip
+\noindent\emph{Counting patterns compatible with one
+prefix decision.}
+Fix an advice transcript. Since all constructed
+instances have the same arrival prefix, a deterministic
+algorithm receiving this transcript makes identical
+decisions throughout that prefix. Let $S$ be its
+selected set immediately afterward.
+
+A crucial consequence of the no-reacceptance rule
+is that every initial interval belonging to the
+final solution must already belong to $S$.
+Revocations can remove intervals from $S$, but
+cannot restore intervals that were rejected or
+previously revoked.
+
+For odd $n$, the optimum is unique. Hence any
+successful completion requires $S$ to contain,
+from each initial pair, its odd-positioned member.
+As the values $b_i$ determine the entire connector
+pattern, a fixed prefix decision can be successful
+on at most one constructed instance.
+
+Now suppose $n=2a$. Call an initial pair
+\emph{empty} if neither of its intervals belongs
+to $S$. Since an optimal solution can omit both
+members of at most one initial pair, a prefix
+decision with two or more empty pairs cannot
+lead to an optimum.
+
+For every nonempty pair, let
+\[
+w_i=
+\begin{cases}
+0,&I_i\in S,\\
+1,&J_i\in S.
+\end{cases}
+\]
+We bound the number of connector patterns on which
+this fixed prefix decision can be completed optimally
+by considering the position of the switch in
+\eqref{advice:eq:even-path-maximum-set}.
+
+\emph{Case 1: The switch is outside all initial pairs.}
+There are at most $\ell+1$ possible locations
+relative to the ordered initial pairs. Suppose
+the switch lies after pair $j$, where
+$0\le j\le\ell$.
+
+Every initial pair must then contribute one
+selected interval to the final optimum. No pair
+can be empty, and its initially selected interval
+cannot be revoked. Before the switch, the required
+interval occupies an odd path position; after the
+switch, it occupies an even position. Therefore,
+\[
+b_i=w_i\quad(i\le j),
+\qquad
+b_i=1-w_i\quad(i>j).
+\]
+For each fixed $j$, these equations uniquely
+determine the vector $(b_i)$, and hence at most
+one connector pattern.
+
+\emph{Case 2: The switch lies inside an initial pair.}
+There are at most $\ell$ choices for this pair,
+say pair $j$. Both its vertices are unselected
+in the final optimum. Because the switch occurs
+between an even-positioned vertex and the
+following odd-positioned vertex, $I_j$ has an
+even path position, and thus
+\[
+b_j=1.
+\]
+Every other pair must contribute its initially
+selected interval to the final optimum. Hence
+\[
+b_i=w_i\quad(i<j),
+\qquad
+b_i=1-w_i\quad(i>j).
+\]
+Together with $b_j=1$, these equations again
+determine at most one connector pattern for
+each $j$.
+
+This case also covers a prefix decision with
+exactly one empty pair, since the switch must
+then lie inside that pair. If pair $j$ was
+initially nonempty, its selected interval may
+subsequently be revoked; allowing this does
+not increase the number of compatible patterns.
+
+Combining the two cases, a fixed advice
+transcript can succeed on at most $2\ell+1$
+of the $N$ constructed instances when $n$ is
+even, and on at most one when $n$ is odd.
+
+\medskip
+\noindent\emph{The advice lower bound.}
+Let $B$ be the worst-case advice budget.
+There are fewer than $2^{B+1}$ binary advice
+transcripts of length at most $B$. Since every
+constructed instance must be served by some
+transcript, the preceding bounds give
+\begin{equation}\label{advice:eq:finite-advice-all-n}
+\operatorname{Adv}(n)\ge
+\begin{cases}
+\displaystyle
+\log_2\binom{\ell-1}{r}-1,
+& n\text{ odd},\\[3mm]
+\displaystyle
+\log_2\binom{\ell-1}{r}
+-\log_2(2\ell+1)-1,
+& n\text{ even}.
+\end{cases}
+\end{equation}
+Under a fixed-length advice convention, the
+final $-1$ in each case can be omitted.
+
+\medskip
+\noindent\emph{Optimizing the construction.}
+Fix $p\in(0,1)$. For each sufficiently large
+$n$, choose an integer $\ell$ nearest to
+$n/(3+p)$ and set
+\[
+r=n-3\ell+1.
+\]
+Then $0\le r\le\ell-1$ for all sufficiently
+large $n$, and
+\[
+\ell=\frac{n}{3+p}+O(1),
+\qquad
+r=p\ell+O(1).
+\]
+
+Stirling's formula gives
+\[
+\log_2\binom{\ell-1}{r}
+=\ell H_2(p)-\frac12\log_2\ell+O(1).
+\]
+Substituting into
+\eqref{advice:eq:finite-advice-all-n}, and using
+$\log_2\ell=\log_2 n+O(1)$, yields
+\[
+\operatorname{Adv}(n)\ge
+\frac{H_2(p)}{3+p}\,n
+-
+\begin{cases}
+\frac12\log_2 n+O(1),&n\text{ odd},\\[1mm]
+\frac32\log_2 n+O(1),&n\text{ even}.
+\end{cases}
+\]
+
+Let $\gamma>0$ be the unique root of
+\[
+2^{-3\gamma}+2^{-4\gamma}=1.
+\]
+Set $q_0=2^{-3\gamma}$ and $q_1=2^{-4\gamma}$, so that
+$(q_0,q_1)$ is a probability distribution. The binary
+relative entropy (in bits) gives the identity
+\[
+H_2(p)=\gamma(3+p)
+      -D_2\big((1-p,p)\,\Vert\,(q_0,q_1)\big).
+\]
+Here $D_2((1-p,p)\Vert(q_0,q_1))$ is
+$(1-p)\log_2((1-p)/q_0)+p\log_2(p/q_1)$.
+Nonnegativity of relative entropy follows from
+$\log x\le x-1$, with equality only if the two
+distributions coincide. Thus the maximum of
+$H_2(p)/(3+p)$ is exactly $\gamma$, uniquely achieved at
+$p^*=q_1$. Equivalently, $(1-p^*)^4=(p^*)^3$.
+Numerically, $p^*\approx0.4503$ and $\gamma\approx0.2878$.
+The claimed bounds follow.
+\end{proof}
+
+
+
+\section{Discussion}\label{sec:discussion}
+The irrevocable benchmark can itself be improved:
+Certified Rejection gives a strict uniform gain over Greedy
+without any cancellations, but the optimal irrevocable ratio
+remains unknown. Our results identify two different benefits
+of cancellation. Safe swaps improve the benchmark without sacrificing any
+prefix cardinality, and the economical form controls the cost.
+Parity-Swap achieves a stronger guarantee by controlling the
+risk of permanent losses of the remaining optimum. Its analysis
+does not establish prefix domination or a hard cancellation
+budget. The central open questions are how close revocation
+can come to optimality, what the optimal irrevocable and revocable ratios are, whether the
+separation extends to every fixed higher path power, and whether the
+cubic deficit on path powers is of the correct asymptotic order.
+\section*{AI-assisted research methodology}
+Claude and ChatGPT assisted with research ideas, mathematical proof
+development and checking, numerical analysis, coding, and manuscript
+drafting and revision. The authors take responsibility for the final presentation, correctness, and originality of the work.
+
+\begin{thebibliography}{16}
+
+\bibitem{streaming}
+C.-M.~Alexandru, A.~Diddapur, M.~M.~Halld\'{o}rsson, C.~Konrad, and K.~K.~Naidu.
+Unit interval selection in random order streams.
+In \emph{STACS 2026}, LIPIcs 364, pp.~4:1--4:20.
+\url{https://doi.org/10.4230/LIPIcs.STACS.2026.4}.
+
+\bibitem{bachmann}
+U.~T.~Bachmann, M.~M.~Halld\'orsson, and H.~Shachnai.
+Online selection of intervals and $t$-intervals.
+\emph{Information and Computation} 233 (2013), 1--11.
+\url{https://doi.org/10.1016/j.ic.2013.10.004}.
+
+\bibitem{rsa}
+E.~Ben-Naim and P.~L.~Krapivsky.
+On irreversible deposition on disordered substrates.
+\emph{Journal of Physics A: Mathematical and General} 27(10) (1994), 3575--3577.
+\url{https://doi.org/10.1088/0305-4470/27/10/031}.
+
+\bibitem{bk-any}
+A.~Borodin and C.~Karavasilis.
+Any-order online interval selection.
+In \emph{Approximation and Online Algorithms (WAOA 2023)}, LNCS 14297,
+Springer, 2023, pp.~175--189.
+\url{https://doi.org/10.1007/978-3-031-49815-2_13}.
+
+\bibitem{bk-random}
+A.~Borodin and C.~Karavasilis.
+Random-order interval selection.
+arXiv:2407.20941, 2024; revised 2025.
+\url{https://doi.org/10.48550/arXiv.2407.20941}.
+
+\bibitem{boyar}
+J.~Boyar, L.~M.~Favrholdt, M.~Kotrb\v{c}\'{i}k,
+and K.~S.~Larsen.
+Relaxing the irrevocability requirement for online
+graph algorithms.
+\emph{Algorithmica} 84(7) (2022), 1916--1951.
+
+\bibitem{evans}
+J.~W.~Evans.
+Random and cooperative sequential adsorption.
+\emph{Reviews of Modern Physics} 65(4) (1993), 1281--1329.
+\url{https://doi.org/10.1103/RevModPhys.65.1281}.
+
+\bibitem{faigle}
+U.~Faigle and W.~M.~Nawijn.
+Note on scheduling intervals on-line.
+\emph{Discrete Applied Mathematics} 58(1) (1995), 13--17.
+\url{https://doi.org/10.1016/0166-218X(95)00112-5}.
+
+\bibitem{freedman}
+D.~Freedman and L.~Shepp.
+An unfriendly seating arrangement.
+\emph{SIAM Review} 4(2) (1962), 150.
+\url{https://doi.org/10.1137/1004037}.
+
+\bibitem{binary-predictions}
+C.~Karavasilis.
+Interval selection with binary predictions.
+In \emph{Proceedings of IJCAI 2025}, pp.~8527--8535.
+\url{https://doi.org/10.24963/ijcai.2025/948}.
+
+\bibitem{kolen}
+A.~W.~J.~Kolen, J.~K.~Lenstra, C.~H.~Papadimitriou, and F.~C.~R.~Spieksma.
+Interval scheduling: A survey.
+\emph{Naval Research Logistics} 54(5) (2007), 530--543.
+\url{https://doi.org/10.1002/nav.20231}.
+
+\bibitem{kovalyov}
+M.~Y.~Kovalyov, C.~T.~Ng, and T.~C.~E.~Cheng.
+Fixed interval scheduling: Models, applications, computational complexity and algorithms.
+\emph{European Journal of Operational Research} 178(2) (2007), 331--342.
+\url{https://doi.org/10.1016/j.ejor.2006.01.049}.
+
+\bibitem{renyi}
+A.~R\'enyi. On a one-dimensional problem concerning random space filling.
+\emph{Publ. Math. Inst. Hungar. Acad. Sci.} 3, 109--127, 1958.
+
+\bibitem{llp}
+Y.~Li, A.~M.~Lavasani, and D.~Pankratov.
+Online interval selection on a simple chain.
+\emph{Theoretical Computer Science} 1085 (2026), article 116195.
+\url{https://doi.org/10.1016/j.tcs.2026.116195}.
+
+\bibitem{advice-survey}
+J.~Boyar, L.~M.~Favrholdt, C.~Kudahl, K.~S.~Larsen, and J.~W.~Mikkelsen.
+Online algorithms with advice: A survey.
+\emph{ACM SIGACT News} 47(3) (2016), 93--129.
+\url{https://doi.org/10.1145/2993749.2993766}.
+
+
+
+\bibitem{predictions}
+J.~Boyar, L.~M.~Favrholdt, S.~Kamali, and K.~S.~Larsen.
+Online interval scheduling with predictions.
+\emph{Journal of Computer and System Sciences} 160 (2026), article 103795.
+\url{https://doi.org/10.1016/j.jcss.2026.103795}.
+
+
+
+\bibitem{han2026}
+Z.~Han.
+Online interval selection with binary predictions:
+Optimal consistency and a continuous robustness tradeoff.
+arXiv:2610.37361, 2026.
+\url{https://doi.org/10.48550/arXiv.2610.37361}.
+
+\end{thebibliography}
+
+
+\appendix
+\section{Parity-Swap: Detailed Analysis}\label{app:parity}
+
+\subsection{Isolation and the gap law}
+\paragraph{Isolation.}
+A revealed singleton run is selected: it was accepted without conflict
+and could not have been revoked without a revealed neighbor. Thus these
+are precisely the $I$ vertices. A terminal $R$ is permanent; a terminal
+$B$ bordering an open gap has a discarded neighbor on its other side,
+so only an insertion in its gap can revoke it. Hence interior clusters
+evolve separately, and their accessible components consist exactly of
+their open gaps, internal selections and selected terminals.
+The exterior is the portion before the first or after the last
+nonsingleton revealed run (the entire path if none exists).
+It can create, but not destroy, interior clusters, and can only shrink.
+
+At a fixed fraction $\varepsilon>0$, an end window of $w$ vertices
+converges to Bernoulli sampling; the probability that it contains no
+revealed consecutive pair is asymptotically at most
+$(1-\varepsilon^2)^{\lfloor w/2\rfloor}$, by disjoint pairs.
+If both end windows contain a pair, exterior length is at most $2w$;
+otherwise it is at most $n$. Let $n\to\infty$ and then $w\to\infty$;
+the expected exterior length is $o(n)$, bounding all its future losses.
+
+\begin{proof}[Proof of Lemma~\ref{lem:gap}]
+After $i$ arrivals, let $h=n-i$, $p=i-1-e_i$, with $e_i$
+the number of revealed edges. Conditional on the revealed spatial
+order, adjacencies and arrival order, unseen lengths are a uniform
+composition of $h$ into $p$ positive parts and two nonnegative exterior
+parts. Subtracting one from each positive part yields a uniform weak
+composition. For an interior length $J$,
+$\E J=1+(h-p)/(p+2)$ and $\Pr(J=1)=(p+1)/(h+1)$.
+Since $\E e_i=i(i-1)/n$ and $\operatorname{Var}(e_i)=O(n)$
+(by bounded differences), $p/n\to tq$ in probability, uniformly on
+compact time intervals by a fixed mesh and bounded increments.
+For any fixed collection of parts and prescribed excesses,
+the probability that the parts exceed those excesses is a ratio of
+binomial coefficients tending to the product of geometric tails;
+this gives the joint law.
+
+There are $(J-2)_+$ positions giving $00$, $\mathbf1_{J\ge2}$
+positions giving each of $01,10$, and $\mathbf1_{J=1}$ positions giving
+$11$. Multiplying the expectations by $n/h$ gives \eqref{eq:gap-rates}.
+The updated composition law after the insertion applies before deciding.
+Since $\E(-1)^J=-r$, the $a+j$ known accessible vertices and $k_L$
+geometric lengths on the left (and symmetrically on the right) give
+independent parity biases $x,y$ in \eqref{eq:parity-loss}.
+The rejection and acceptance losses $(1+x)(1+y)/4$ and
+$(1-x)(1-y)/4$ have minimum \eqref{eq:parity-loss}, attained by
+\eqref{eq:parity-rule}, whose decision is independent of the choice
+of $r\in(0,1)$.
+\end{proof}
+
+\subsection{One-cluster balance and loss evaluation}
+\begin{proof}[Proof of Lemma~\ref{lem:one-balance}]
+A length-one cluster has two gaps. Extending either terminal
+without closing the gap flips its bit, at rate one per terminal.
+All other insertions in its gaps end the cluster, at total rate
+$D=2(q/t+1+t/q)$.
+
+A length-two cluster with equal bits produces a different-bit
+length-one offspring in the $01$ events in gaps $0,1$ and their
+reflections: the nearer terminal decides. With different bits,
+both boundary $11$ events preserve those bits in the length-one
+offspring. Thus the birth rate is at least $\min(4,2t/q)$ per
+length-two cluster. For length three with equal bits, the $01$
+event in gap $1$ gives two length-one offspring with complementary
+inner bits, precisely one different-bit, and likewise for its
+reflection. With different bits, each interior $11$ event gives
+a different-bit length-one offspring, by the nearer-terminal
+rule. The rate is therefore at least $\min(2,2t/q)$ per length-three
+cluster. These contributions count only new clusters.
+
+Writing $d=d_1$ and $c=c_1$, the flips contribute $2c-4d$,
+destruction contributes $-Dd$, and births contribute at least
+$c_2\min(4,2t/q)+c_3\min(2,2t/q)$. Since $c_m=t^3q^{m+1}$,
+division by $c=t^3q^2$ gives, for $g=d/c$,
+\[
+ g'+(5/t+2)g\ge G(t).
+\]
+The normalized expected counts have uniformly Lipschitz
+interpolations, since an insertion changes only a bounded number
+of clusters. Summing the conditional rate inequalities of
+Lemma~\ref{lem:gap} over arrivals on compact time intervals
+and taking a uniformly convergent subsequence proves the drift
+inequality almost everywhere. Exterior insertions cannot destroy
+existing interior clusters, so they only add nonnegative sources.
+Multiplication by $t^5e^{2t}$ and integration from zero
+($0\le g\le1$) give
+$g(t)\ge t^{-5}\int_0^t s^5G(s)e^{-2(t-s)}\,ds\ge f(t)$.
+\end{proof}
+
+\paragraph{Loss rates.}
+Only single closures next to isolated selections and interior
+double closures can lose potential. Their positive bias exponents
+$i,j$ sum to $m+1$ and $m$, respectively. Their rates are two
+orientations of rate one and one orientation of rate $t/q$.
+By \eqref{eq:parity-loss} the opposite-sign excess is
+$(\min(u,v)-uv)/2$, giving \eqref{eq:balance-diff}.
+For the equal-bit baseline the magnitudes $u=r^i,v=r^j$ have
+opposite signs in single closures and equal signs in double
+closures. The corresponding loss expressions, multiplied by
+four, are $1-uv-u-v+2\min(u,v)$ and $(1-u)(1-v)$.
+Consequently, with $x=qr$, $z=q^2r$, summing the geometric
+series gives
+\[
+ L_0=\frac{t^3}{2}(S^2-T^2-2ST+2K)+\frac{t^4}{4}(S-T)^2,
+\]
+where $S=q/t$, $T=x/(1-x)$ and
+$K=\sum_{i,j\ge1}q^{i+j}r^{\max(i,j)}
+=z(1+x)/((1-x)(1-z))$ (partition at the diagonal).
+Equivalently,
+\begin{equation}\label{eq:baseline}
+ L_0=\frac{tq^3((1+t)(1+q^4)+2q^2)}
+ {(1+q^2)^2(1+q-q^2+q^3)}.
+\end{equation}
+By \eqref{eq:balance-diff},
+$U=\sum_{m\ge2}(t^4q^m H_m/2-t^3q^{m+1}H_{m+1})_+$.
+Since $H_m\le(m-1)r^{m/2}$ and
+$q^2r=q(1-q)q/(1+q)\le1/8$, the contribution of $m\ge12$
+to its integral is at most
+\[
+ T_*:=\frac{y^{12}}{10}
+ \left(\frac{11}{1-y}+\frac{y}{(1-y)^2}\right),
+ \qquad y=3/8.
+\]
+
+\paragraph{Exact rational check.}
+For completeness, partition $[0,1]$ into $N=12000$ equal
+intervals, writing $t_i=i/N$ and $[a,b]=[t_i,t_{i+1}]$.
+Bound $L_0$ by using upper endpoints of its nonnegative numerator
+factors and lower endpoints of the denominator factors, writing
+$1+q-q^2+q^3=1+q(1-q)+q^3$. Apply the same interval
+arithmetic to $U$ truncated at $m=11$ (subtraction uses a lower
+bound for the subtracted factor). Denote the resulting upper
+sum on the interval by $V_i$. In
+$B=2q^3\int_0^t s^5G(s)(1-2(t-s))_+\,ds/[t(2-t)^2]$,
+use the lower numerator and upper denominator endpoints:
+for $j<i$, let $w_j$ be $t_j^5[2+2\min(t_j,2(1-t_{j+1}))
++2(1-t_{j+1})\min(t_j,1-t_{j+1})]$ rounded down to
+a multiple of $10^{-12}$. A lower bound on $B$ throughout
+$[a,b]$ is
+\[
+ W_i=\frac{2(1-b)^3}{Nb(2-a)^2}
+       \sum_{j<i}w_j(1-2(b-t_j))_+ .
+\]
+Rounding up $V_i$ and down $W_i$ to multiples of $10^{-12}$
+gives integer numerator sums $487394276637368$ and
+$11448665007750$, respectively (the accompanying rational
+certificate implements these sums). It follows that
+\[
+ \int_0^1(L_0+U-B)\,dt
+ \le\frac{487394276637368-11448665007750}{12000\cdot10^{12}}
+ +T_*<\frac{397}{10000}.
+\]
+No generating-function manipulation or high-degree polynomial
+expansion is required.
+
+\section{Additional Finite-\texorpdfstring{$k$}{k} Upper Bounds}\label{app:finite}
+\ai
+
+The binary construction in Theorem~\ref{thm:general-upper}
+gives the stronger asymptotic deficit. For small $k$, the
+following uniform-type construction can give smaller upper bounds.
+
+\begin{proposition}
+For every $k\ge1$, randomized algorithms satisfy
+\begin{equation}\label{eq:explicit-upper}
+\rhoR(k)\le 1-
+\frac{2k-1}{(3k+2)(k^2(3k+2)^2-1)}.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Put $d=k+1$.
+\emph{Geometry.} If every consecutive gap between left
+endpoints lies in $(1/(k+1),1/k)$, then every $k$
+consecutive gaps sum to less than one and every $k+1$
+to more than one. The overlap graph is therefore a path
+power. Put
+\[
+q=k^2+1,\quad \alpha=\tfrac12(1/k+1/d),\quad D=k+\alpha.
+\]
+Fix $m\ge d$ common central intervals at left endpoints
+$0,\alpha,\ldots,(m-1)\alpha$ and two common extremes at
+$-D$ and $(m-1)\alpha+D$.
+For uniform hidden type $T\in\{0,\ldots,k\}$, subdivide
+the left flank into $q+T$ equal gaps and the right flank
+into $q+k-T$ equal gaps, inserting an interval at each
+interior subdivision point. Since
+$q-kD=1/(2d)>0$ and $dD-(q+k)=1/(2k)>0$,
+all flank gaps also lie in $(1/d,1/k)$.
+The total number of type-specific intervals is
+$h=2q+k-2=2k^2+k$, independent of $T$.
+Numbering from zero, the $j$th central interval has index
+$q+T+j-1$, so uniform $T$ makes its phase uniform while
+its coordinates stay fixed.
+
+Concatenate independent gadgets by translating successive
+copies by $(m-1)\alpha+2D$ and identifying their extreme
+intervals at the junctions. Every gap still lies in
+$(1/d,1/k)$. The resulting graph is $P_{KL+1}^k$ with
+$L=m+h+1$. The last central vertex of one gadget and
+the first of the next are at path distance at least $2q\ge2d$.
+Each central witness is at least $q\ge d$ edges from
+its gadget extremes. Thus witnesses from different gadgets
+lie in distinct, spatially ordered complete blocks.
+
+A gadget succeeds when two conflicting central intervals arrive
+before all $h$ type-specific intervals. The preceding
+geometry satisfies the hidden-phase transfer lemma, hence
+$\rhoR(k)\le1-p/(dL)$.
+
+\emph{Explicit bound.} Choose $m=k(k+1)$ and count only
+the event that the first two nonextreme arrivals form a
+central edge. The central $P_m^k$ has $e=km-k(k+1)/2$
+edges, and $p\ge 2e/((m+h)(m+h-1))$.
+Writing $x=m+h=k(3k+2)$ gives
+\[
+\frac{p}{dL}\ge\frac{k(2k-1)}{(x-1)x(x+1)}.
+\]
+This is exactly the gap in \eqref{eq:explicit-upper}.
+\end{proof}
+
+\paragraph{Exact finite-$k$ refinement.}
+The uniform-type construction admits an exact success probability
+$p_{k,m}$. Failure occurs precisely when the set of central
+vertices arriving before the first type-specific interval is
+independent. Removing the $k$ enforced gaps between consecutive
+selected vertices gives $\binom{m-k(r-1)}{r}$ independent
+$r$-subsets. For each such subset the probability of being
+exactly that initial set is $hr!(m+h-r-1)!/(m+h)!$.
+Consequently,
+\[
+p_{k,m}=1-\frac{h}{m+h}
+\sum_{r=0}^{\lceil m/d\rceil}
+\frac{\binom{m-k(r-1)}{r}}{\binom{m+h-1}{r}},
+\]
+and Lemma~\ref{lem:transfer} gives
+\[
+\rhoR(k)\le1-\max_{m\ge d}\frac{p_{k,m}}{d(m+h+1)}.
+\]
+The maximum is over integers; it exists since the gap is
+positive for $m=d$ and tends to zero as $m\to\infty$.
+For example, $k=2,m=21$ gives an upper bound of
+approximately $0.9974$.
+
+
+\section{Quantitative Gains on Every Path Power}\label{app:gains}
+\ai
+
+
+
+We first recall the classical Greedy ratio
+\begin{equation}\label{eq:greedy}
+\rho_k=d\int_0^1\exp\left(-2\sum_{j=1}^k
+\frac{1-t^j}{j}\right)dt.
+\end{equation}
+For completeness, write $g_n=\E|\Greedy(P_n^k)|$ and
+$g_j=0$ for $j\le0$. Conditioning on the first arrival gives
+$g_n=1+(2/n)\sum_{j=0}^{n-k-1}g_j$.
+For $G(z)=\sum_{n\ge0}g_nz^n$, this yields
+$G'=1/(1-z)^2+2z^kG/(1-z)$.
+With $Q(z)=2\sum_{j=1}^k z^j/j$, the solution is
+\[
+G(z)=\frac{e^{-Q(z)}\int_0^z e^{Q(t)}dt}{(1-z)^2}.
+\]
+The same entire-function coefficient argument used above
+proves \eqref{eq:greedy}. This is the standard lattice
+adsorption formula for rods of length $d$~\cite{rsa};
+as $k\to\infty$, it tends to the R\'enyi parking
+constant, approximately $0.7476$~\cite{evans}.
+
+An exact recurrence for the revoking rule is unnecessary
+to prove strict improvement. The strengthened conclusion of
+Theorem~\ref{thm:domination} lets us count local events producing
+one additional acceptance, even when the events overlap.
+For $d=k+1$, let $L=5k+4$ and define
+\begin{align*}
+F_k(t)&=d\int_0^t s^{d-1}(1-s)^k\,ds,\\
+\theta_k&=\frac{2}{d^2}\int_0^1t^kF_k(t)
+\left(\int_t^1F_k(u)\,du\right)dt.
+\end{align*}
+
+\begin{theorem}\label{thm:strict}
+For all $k,n\ge1$ and every realization of $P_n^k$,
+\[
+\E|\FNS_k(P_n^k)|\ge g_n+(n-L+1)_+\theta_k.
+\]
+In particular, $\rho_{\FNS_k}(k)\ge\rho_k+d\theta_k>\rho_k$.
+\end{theorem}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=.72cm,y=.72cm,
+ part/.style={draw,minimum height=.56cm,font=\footnotesize},
+ dot/.style={circle,fill=black,inner sep=0pt,minimum size=3pt}]
+\node[part,fill=gray!15,minimum width=.75cm] at (.55,0){$X^-$};
+\node[part,minimum width=1.1cm] at (1.85,0){$X$};
+\node[part,fill=gray!30,minimum width=.43cm] at (2.96,0){$v$};
+\node[part,minimum width=.86cm] at (4.0,0){$Y$};
+\node[part,fill=gray!30,minimum width=.43cm] at (5.03,0){$w$};
+\node[part,minimum width=1.1cm] at (6.14,0){$Z$};
+\node[part,fill=gray!15,minimum width=.75cm] at (7.44,0){$Z^+$};
+\node[dot] at (1.21,.56){};
+\node[dot] at (4,.56){};
+\node[dot] at (6.78,.56){};
+\node[above,font=\footnotesize] at (1.21,.56){$0$};
+\node[above,font=\footnotesize] at (4,.56){$b$};
+\node[above,font=\footnotesize] at (6.78,.56){$3d$};
+\draw[->,semithick] (2.96,-.54)--(2.96,-.27);
+\draw[->,semithick] (5.03,-.54)--(5.03,-.27);
+\node[font=\footnotesize,anchor=north] at (4,-.54){targets};
+\end{tikzpicture}
+\caption{The successful window in Theorem~\ref{thm:strict}.
+Both rules accept the three marked vertices.
+The first target replaces $b$ under FNS; the other is
+then freely accepted. Greedy rejects both targets.
+The groups are schematic, not to scale.}
+\label{fig:window}
+\end{figure}
+
+\begin{proof}
+Consider a window of $L=5d-1$ consecutive vertices, indexed
+by $[-d+1,4d-1]$ (Figure~\ref{fig:window}). Define the targets
+$v=d,w=2d$ and the groups
+\[
+\begin{aligned}
+ X&=[0,d-1], &X^-&=[-d+1,-1],\\
+ Y&=[d+1,2d-1], &Z^+&=[3d+1,4d-1],\\
+ Z&=[2d+1,3d]. &&
+\end{aligned}
+\]
+A window is successful if (i) all vertices of $X$ precede
+$v$ and $X^-$, (ii) all vertices of $Y$ precede both
+targets, (iii) all vertices of $Z$ precede $w$ and $Z^+$,
+and (iv) $0$ is first in $X$ and $3d$ is first in $Z$.
+
+Let $b$ be the first arrival in $Y$. The vertices $0,b,3d$
+are mutually nonadjacent and both rules accept them.
+Every other member of $X\cup Y\cup Z$ conflicts with its
+group's first vertex and has an unseen target neighbor; hence
+it is rejected by both rules. Exterior vertices cannot
+conflict with $b$ or either target. At each target's arrival,
+all its neighbors have appeared. The first target therefore
+replaces $b$ under $\FNS_k$, and the second is freely accepted;
+Greedy rejects both. By Theorem~\ref{thm:domination}, the second
+target contributes one unit to the final advantage.
+
+Use independent uniform arrival times. If $M$ is the latest
+arrival time in $X$, its density is $ds^{d-1}$.
+Conditional on $M=s$, all $k$ vertices of $X^-$ arrive
+later with probability $(1-s)^k$. Thus $F_k(t)$ is the
+probability that all members of $X$ precede time $t$ and
+every vertex of $X^-$. The analogous statement holds for
+$Z,Z^+$. Conditional on target arrival times $u,t$,
+the probability of success is
+$d^{-2}F_k(u)F_k(t)\min(u,t)^k$, where $d^{-2}$
+accounts for (iv). Integrating and using symmetry gives
+the stated $\theta_k$.
+
+It remains to avoid double counting. If a vertex $x$ were
+the second target of two successful windows, their target
+pairs would be $(x-d,x)$ and $(x,x+d)$. In the first,
+all vertices strictly between $x-d$ and $x$ precede $x-d$.
+In the second, $x-d$ is the first arrival in $[x-d,x-1]$,
+a contradiction. Hence successful windows contribute
+distinct increases in the comparison potential.
+There are $(n-L+1)_+$ windows; linearity of expectation gives
+the inequality, without requiring independence between windows.
+Dividing by $\lceil n/d\rceil$ and taking the limit inferior
+proves the ratio bound.
+\end{proof}
+
+\begin{corollary}\label{thm:allpowers}
+For every fixed $k\ge1$, $\rho_{\FNS_k}(k)>\rho_k$.
+\end{corollary}
+This follows directly from Theorem~\ref{thm:strict}.
+A simpler explicit estimate follows by requiring
+$X\cup Y\cup Z$ to precede every other vertex in the window:
+this event and condition (iv) have probability
+$1/(d^2\binom{5k+4}{3k+2})$. Consequently the certified
+gain $d\theta_k$ is at least
+$1/(d\binom{5k+4}{3k+2})>0$.
+Writing $\delta_k=1/[d\binom{5k+4}{3k+2}]$ for this simpler
+guarantee, the first four values are
+\[
+\delta_1=\frac1{252},\quad\delta_2=\frac1{9009},\quad
+\delta_3=\frac1{302328},\quad\delta_4=\frac1{9806280}.
+\]
+Stirling's formula yields
+$\delta_k=\Theta(k^{-1/2}(108/3125)^k)$.
+These are exponentially small lower bounds on the additive
+improvement over Greedy, not upper bounds on the optimum.
+The stronger integral gives gains of approximately
+$0.0081$, $3.3000\cdot10^{-4}$, $1.47\cdot10^{-5}$, and
+$6.82\cdot10^{-7}$ for $k=1,2,3,4$, respectively.
+For $k=1$, Theorem~\ref{thm:exact-swap} gives a substantially
+stronger improvement.
+
+\paragraph{Hard cancellation budgets.}
+For known $n$ and $0\le B\le n$, mark a uniformly random
+$B$-subset of arrival positions before running $\FNS_k$,
+and permit swaps only at marked positions. The budget holds
+on every execution, as does prefix domination. In each successful
+window of Theorem~\ref{thm:strict}, only the first target needs
+a swap; all earlier rejections in that window remain unchanged.
+Conditional on the arrival order, that target is marked with
+probability $B/n$. The same distinct potential increments give
+\[
+\E|A_B|\ge g_n+(n-L+1)_+\theta_k B/n.
+\]
+In particular $R_k^*(\beta)\ge\rho_k+d\theta_k\beta$ for
+randomized algorithms and $0\le\beta\le1$.
+This linear gain is relative to Greedy, not necessarily to the
+optimal irrevocable algorithm.
+
+
+
+\section{Cancellation Budgets}\label{app:budget}
+\ai
+\begin{proposition}[Value of cancellation]\label{prop:budget}
+On any claw-free graph, an online algorithm with budget $B_2$
+can be simulated by one with budget $B_1\le B_2$, losing at
+most $B_2-B_1$ selected vertices on every input and order.
+\end{proposition}
+\begin{proof}
+Follow the original algorithm until its next cancellation would
+exceed $B_1$ (copying individual cancellations up to the cap).
+Thereafter simulate it virtually and accept its newly accepted
+vertices whenever feasible, without further cancellations.
+Let $S,S'$ be the original and simulated final sets. Every
+vertex of $S\setminus S'$ has a neighbor in $S'\setminus S$,
+which must have been cancelled in the virtual execution after
+the cap. Each such neighbor blocks at most two members of
+$S$, by claw-freeness. Thus
+$|S|-|S'|\le |S'\setminus S|\le B_2-B_1$.
+The argument also holds for fixed internal random bits.
+\end{proof}
+Consequently, writing $R_k^*(\beta)$ for the optimal asymptotic
+ratio with budget $\lfloor\beta n\rfloor$ (with $n$ known),
+for either deterministic or randomized algorithms,
+\[
+0\le R_k^*(\beta_2)-R_k^*(\beta_1)
+\le d(\beta_2-\beta_1),\qquad \beta_1\le\beta_2.
+\]
+
+\section{Finite-Chain Recurrences and Exact Asymptotics}\label{app:recurrences}
+\ai
+The half-line boundary process also gives exact finite-chain
+information. The following identity connects its solution to
+finite-chain endpoint probabilities, so there is no need to
+solve a second boundary equation.
+For $n\ge1$, let $p_n$ be the probability that a specified
+endpoint of $P_n$ is finally selected by $\Swap$, and let
+$a_n=\E|\Swap(P_n)|$. Put $p_0=a_0=0$.
+\begin{lemma}\label{lem:last}
+We have $p_1=1$, $p_2=1/2$, and for $n\ge3$,
+\begin{equation}\label{eq:p-recurrence}
+np_n=1-p_{n-1}+p_{n-2}+\sum_{j=2}^{n-1}p_j.
+\end{equation}
+For $n\ge1$,
+\begin{equation}\label{eq:a-recurrence}
+na_n=2\sum_{j=0}^{n-1}a_j+
+\sum_{j=0}^{n-1}(1-p_j)(1-p_{n-1-j}).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Let $h$ be the last arrival, uniformly distributed on
+$[n]$. Before its arrival, the subpaths of lengths
+$h-1$ and $n-h$ evolve as independent standalone instances
+of Swap: their endpoints cannot swap using $h$, which is
+unseen. For the probability of selecting vertex $1$, if
+$h=1$, it is accepted when vertex $2$ is not selected,
+with probability $1-p_{n-1}$. If $h=2$, vertex $1$ survives
+the last arrival exactly when vertex $3$ is selected, with
+probability $p_{n-2}$. If $h\ge3$, the final arrival cannot
+change the status of vertex $1$, whose selection probability
+is $p_{h-1}$. Averaging gives \eqref{eq:p-recurrence}.
+The two subpaths contribute $a_{h-1}+a_{n-h}$ in expectation.
+Vertex $h$ increases the size by one exactly when neither
+adjacent endpoint is selected, an event of probability
+$(1-p_{h-1})(1-p_{n-h})$ by independence; otherwise the
+size is unchanged. Averaging proves \eqref{eq:a-recurrence}.
+\end{proof}
+
+
+
+\subsection{Generating functions and the exact ratio}
+Define
+\[
+P(z)=\sum_{n\ge0}p_nz^n,\qquad
+A(z)=\sum_{n\ge0}a_nz^n,\qquad
+H(z)=(1-z)P(z).
+\]
+For real $0\le t<1$, the length of the initial revealed run
+of the half-line at time $t$ is $j$ with probability
+$(1-t)t^j$, including $j=0$. Conditional on its length,
+the relative arrival order of that run is uniform. The next
+vertex is unseen and disconnects the run from the rest of the
+revealed graph. The endpoint process within the run is therefore
+exactly that on a standalone path of length $j$: an unseen
+neighbor cannot contribute to an eligible swap, and all decisions
+use only revealed conflicts. Consequently
+\[
+ H_1(t)=(1-t)\sum_{j\ge0}p_jt^j=H(t).
+\]
+The same argument works for every swap probability $p$ with
+the corresponding endpoint probabilities.
+In particular, $H$ satisfies the already established
+boundary equation \eqref{eq:boundary} at $p=1$:
+\begin{equation}\label{gf:eq:H-ode}
+H'(z)=1-z^2-(1-z)H(z),\qquad H(0)=0.
+\end{equation}
+Its solution is
+\begin{equation}\label{gf:eq:H-integral}
+H(z)=e^{z^2/2-z}\int_0^z(1-t^2)e^{t-t^2/2}\,dt,
+\end{equation}
+which extends $H$ to an entire function. Conversely,
+coefficient comparison in $H=(1-z)P$ and
+\eqref{gf:eq:H-ode} recovers \eqref{eq:p-recurrence}.
+Similarly, \eqref{eq:a-recurrence} yields
+\[
+A'(z)=\frac{2A(z)}{1-z}+\left(\frac1{1-z}-P(z)\right)^2.
+\]
+Multiplication by $(1-z)^2$ and integration from zero give
+\begin{equation}\label{gf:eq:A-gf}
+A(z)=\frac{\displaystyle\int_0^z(1-H(t))^2\,dt}{(1-z)^2}.
+\end{equation}
+
+\begin{theorem}[Exact ratio of \Swap]\label{gf:thm:exact-swap}
+The asymptotic random-order ratio of \Swap\ is
+\begin{equation}\label{gf:eq:rho-swap}
+\rho_{\Swap}=2\int_0^1\left[1-e^{t^2/2-t}
+\int_0^t(1-s^2)e^{s-s^2/2}\,ds\right]^2dt
+\approx 0.9008.
+\end{equation}
+Moreover,
+\begin{equation}\label{gf:eq:swap-intercept}
+a_n=\frac{\rho_{\Swap}}2(n+1)-(1-H(1))^2+O(2^{-n}).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+By \eqref{gf:eq:H-integral}, $H$ is entire. Define
+\[
+F(z)=\int_0^z(1-H(t))^2\,dt,
+\qquad I=F(1).
+\]
+Since $F$ is entire, subtracting its constant and
+linear Taylor terms at $z=1$ gives
+\[
+F(z)=I+F'(1)(z-1)+(z-1)^2E(z),
+\]
+where $E$ is entire. Substituting into
+\eqref{gf:eq:A-gf}, we obtain
+\[
+A(z)=\frac{I}{(1-z)^2}
+-\frac{F'(1)}{1-z}+E(z).
+\]
+Since $E$ is entire, Cauchy's estimate gives
+$[z^n]E(z)=O(2^{-n})$. Comparing coefficients,
+we obtain
+\[
+a_n=I(n+1)-F'(1)+O(2^{-n}).
+\]
+Since $F'(1)=(1-H(1))^2$ and
+$\OPT(P_n)=n/2+O(1)$, we obtain
+$\rho_{\Swap}=2I$ and \eqref{gf:eq:swap-intercept}.
+
+The strict inequality $R(1)>R(0)=1-e^{-2}$ follows
+from the strict monotonicity in the swap probability proved
+in Theorem~\ref{thm:exact-family}. The numerical value follows
+from evaluating the defining integral.
+\end{proof}
+
+
+\section{Proof of the Certified Rejection Guarantee}
+\label{app:certified-rejection}
+\ai
+
+Fix an arbitrary geometric realization of $P_n$. Label the
+vertices $v_1,\ldots,v_n$ by increasing start time, and write
+$x_i$ for the start time of $v_i$. Since intervals are closed and
+have unit length, consecutive start-time gaps are at most one,
+whereas $x_{i+2}-x_i>1$ whenever the indices exist. In particular,
+vertices at index distance at least four have start-time distance
+greater than two. 
+
+\paragraph{A comparison potential.}
+For $j\ge 0$, let $g_j$ be the expected size of random-order
+Greedy on $P_j$, with $g_0=0$ and $g_1=g_2=1$.
+Let $S$ be the accepted set and let $U$ consist of the unrevealed
+vertices that have no neighbor in $S$. Define
+\[
+  \Psi(S,U)=|S|+\sum_{C\in\mathcal C(U)}g_{|C|},
+\]
+where $\mathcal C(U)$ is the set of connected components of
+$P_n[U]$. Each component is a path. Conditional on the entire
+past on this fixed input, the relative order of the remaining
+vertices is uniform. Thus $\Psi$ is the expected final cardinality
+if Greedy is used from this state onward. Initially $\Psi=g_n$;
+at termination $\Psi=|S|$.
+
+For a free arrival $v$, let $L,H$ be the numbers of vertices
+strictly to its left and right in its component of $P_n[U]$,
+just before the arrival. If the algorithm accepts $v$, then
+the contribution of this component and the new acceptance
+to the updated potential is
+\[
+  1+g_{(L-1)_+}+g_{(H-1)_+},
+\]
+where $z_+=\max(z,0)$. If it rejects $v$, the contribution is
+$g_L+g_H$. Set $a_j=g_j-g_{(j-1)_+}$. The difference between
+rejection and acceptance is therefore
+\begin{equation}\label{eq:cr-delta}
+  \Delta(L,H)=a_L+a_H-1.
+\end{equation}
+For an ordinary Greedy choice the expected one-step change in
+$\Psi$, conditional on the state before seeing the next arrival,
+is zero. A deliberate rejection adds exactly the difference
+\eqref{eq:cr-delta} to that Greedy transition for the same
+arrival. Forced rejections of blocked jobs change neither
+$S$ nor $U$. Consequently, by telescoping conditional
+expectations, the total expected advantage of \CR{} is the
+sum of the expected differences at its deliberate rejections,
+without requiring their independence.
+
+\paragraph{The four possible outcomes.}
+When the rule deliberately rejects $v_i$, its two closest
+revealed neighbors in geometric order, $u,w$, are nonconflicting
+with it and start within distance two. Each therefore has index
+distance two or three from $v_i$. All intervening vertices are
+unrevealed. Moreover, they are free: on each side an intervening
+vertex can only be blocked by another intervening vertex, by
+$v_i$, or by the rejected boundary vertex, none of which has
+been accepted. The rejected boundaries delimit the component
+of $v_i$ in $P_n[U]$. Hence $L,H\in\{1,2\}$.
+Since $a_1=1$ and $a_2=0$, the difference in
+\eqref{eq:cr-delta} is $1$ when $(L,H)=(1,1)$, $-1$ when
+$(L,H)=(2,2)$, and zero otherwise.
+
+\paragraph{A guaranteed beneficial event.}
+Generate the order using independent uniform arrival times
+$T_1,\ldots,T_n$ in $[0,1]$. Fix an interior index $5\le i\le n-4$ and
+condition on $T_i=t$, putting $q=1-t$.
+Consider the event on which:
+\begin{enumerate}
+\item $T_{i-1},T_{i+1}>t$;
+\item on each side, $T_{i\pm3}<T_{i\pm2}<t$ and
+$T_{i\pm4}>T_{i\pm3}$.
+\end{enumerate}
+For one side, conditional on $T_{i\pm3}=s<t$, the
+arrival time of the vertex at distance two must lie in $(s,t)$
+and that of the vertex at distance four in $(s,1)$.
+The two sides involve disjoint sets of independent arrival
+times, as do the vertices at distance one. The conditional
+probability of the event is therefore
+\[
+ q^2\left(\int_0^t(t-s)(1-s)\,ds\right)^2
+ =q^2\left(\frac{t^2(3-t)}6\right)^2.
+\]
+
+On this event, $v_{i+3}$ is free when it arrives because
+both of its graph neighbors are still unseen. At that time,
+$v_{i+2},v_{i+1},v_i,v_{i-1}$ are all unseen. Therefore
+the nearest revealed vertex on its inward side, if any, is
+at index distance at least five and has start-time distance
+greater than two. The deliberate rejection condition fails,
+so $v_{i+3}$ is accepted. The symmetric argument applies to
+$v_{i-3}$. Thus $v_{i+2}$ and $v_{i-2}$ are rejected when
+they arrive, since their selected neighbors remain selected.
+
+At $T_i=t$, the two nearest revealed vertices are $v_{i-2}$
+and $v_{i+2}$. They do not conflict with $v_i$, and their
+start-time distances are at most two because each is two
+consecutive gaps away. Neither immediate neighbor of $v_i$
+has arrived. Hence \CR{} deliberately rejects $v_i$ with
+$L=H=1$, and the potential gains one relative to the
+corresponding Greedy transition. The conditional probability
+of a positive difference is at least the probability above.
+
+\paragraph{An upper bound on harmful events.}
+A negative difference at $v_i$ is possible only when the
+algorithm deliberately rejects and $L=H=2$. In this case
+both closest revealed boundary vertices are at index
+distance three, and both are rejected. The four nearer
+vertices $v_{i\pm1},v_{i\pm2}$ are still unseen at $t$.
+
+Consider the earlier arrival of $v_{i+3}$. At that time
+$v_{i+2},v_{i+1},v_i,v_{i-1}$ were all unseen, so the
+same geometric argument as above rules out a deliberate
+rejection of a free $v_{i+3}$. It must instead have been
+rejected because its outward neighbor $v_{i+4}$ was
+already selected. The analogous statement holds on the
+other side. Thus a harmful event necessarily satisfies
+\[
+ T_{i\pm1},T_{i\pm2}>t,\qquad
+ T_{i\pm4}<T_{i\pm3}<t .
+\]
+The four arrival times in the first condition contribute
+$q^4$, and each ordered pair in the second condition
+contributes $t^2/2$. These involve disjoint independent
+variables. Hence the conditional probability of a negative
+difference is at most $q^4t^4/4$.
+
+\paragraph{Total expected gain.}
+Subtracting the harmful-event bound from the beneficial-event
+bound gives, conditional on $T_i=t$,
+\[
+ q^2\frac{t^4(3-t)^2}{36}-q^4\frac{t^4}{4}
+ =\frac{t^5(1-t)^2(3-2t)}9\ge0.
+\]
+The unconditional expected difference at each interior vertex
+is therefore at least
+\[
+ \int_0^1\frac{t^5(1-t)^2(3-2t)}9\,dt
+ =\frac{5}{4536}.
+\]
+At the at most eight boundary vertices we use the bound $-1$.
+For $n\ge8$, telescoping gives the uniform bound
+\[
+\E|\CR(P_n)|\ge
+g_n+\frac{5(n-8)}{4536}-8.
+\]
+Since $g_n/n\to(1-e^{-2})/2$, division by $\lceil n/2\rceil$
+and passage to the limit prove Theorem~\ref{thm:certified-rejection}. \qed
+
+\end{document}
