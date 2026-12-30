@@ -1,5 +1,7 @@
 # Random-Order Unit Interval Selection on Path Powers: The Power and Limits of Revocation
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25807421.svg)](https://doi.org/10.5281/zenodo.25807421)
+
 ## Authors
 
 - Arash Ahadi (Corresponding author)
